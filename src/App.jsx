@@ -46,7 +46,9 @@ const PRODUCT_TABLE_CANDIDATES = ["poduct", "product", "products"];
 const OWNER_WHATSAPP_NUMBER = (
   import.meta.env.VITE_OWNER_WHATSAPP_NUMBER || "+2349134437567"
 ).replace(/\D/g, "");
-const ADMIN_ALLOWLIST = (import.meta.env.VITE_ADMIN_ALLOWLIST || "rabiukehindeilesanmi@gmail.com")
+const ADMIN_ALLOWLIST = (
+  import.meta.env.VITE_ADMIN_ALLOWLIST || "rabiukehindeilesanmi@gmail.com"
+)
   .split(",")
   .map((value) => value.trim().toLowerCase())
   .filter(Boolean);
@@ -99,10 +101,7 @@ const fetchProductsFromTable = async (tableName) => {
   console.warn(
     "The products table has no created_at column yet; apply the product-created-at migration to sort newest products first.",
   );
-  const fallback = await supabase
-    .from(tableName)
-    .select("*")
-    .order("name");
+  const fallback = await supabase.from(tableName).select("*").order("name");
 
   if (fallback.error) throw fallback.error;
   return fallback.data || [];
@@ -166,7 +165,9 @@ const normalizeProduct = (row) => {
 };
 
 const getCatalogIdentity = (product) => {
-  const category = String(product.category || "").trim().toLowerCase();
+  const category = String(product.category || "")
+    .trim()
+    .toLowerCase();
   const rawImage = String(product.image || "").split(/[?#]/, 1)[0];
   let imageName = rawImage.split("/").pop() || "";
   try {
@@ -345,20 +346,21 @@ function StoreProvider({ children }) {
 
   useEffect(() => {
     if (authLoading) return;
-    const nextCart = user
-      ? readStorage(`simplecott-cart-${user.id}`, [])
-      : [];
+    const nextCart = user ? readStorage(`simplecott-cart-${user.id}`, []) : [];
     setCart(nextCart);
     setCartOwnerId(user?.id || null);
   }, [authLoading, user?.id]);
 
   useEffect(() => {
-    if (!user || cartOwnerId !== user.id || authLoading || !catalogLoaded) return;
+    if (!user || cartOwnerId !== user.id || authLoading || !catalogLoaded)
+      return;
     const pending = consumePendingBagItem();
     if (!pending) return;
     const product = catalog.find((item) => item.id === pending.productId);
     if (!product) {
-      console.error("Could not restore the pending bag item: product not found.");
+      console.error(
+        "Could not restore the pending bag item: product not found.",
+      );
       return;
     }
 
@@ -401,10 +403,7 @@ function StoreProvider({ children }) {
   useEffect(() => {
     if (!user || cartOwnerId !== user.id || authLoading) return;
     try {
-      localStorage.setItem(
-        `simplecott-cart-${user.id}`,
-        JSON.stringify(cart),
-      );
+      localStorage.setItem(`simplecott-cart-${user.id}`, JSON.stringify(cart));
     } catch (error) {
       console.error("Could not save the shopping bag:", error);
     }
@@ -675,10 +674,12 @@ function Footer() {
 
       const alreadySubscribed = subscribeError?.code === "23505";
       if (subscribeError && !alreadySubscribed) {
-        console.error("Could not save newsletter subscription:", subscribeError);
+        console.error(
+          "Could not save newsletter subscription:",
+          subscribeError,
+        );
         setError(
-          subscribeError.code === "42P01" ||
-            subscribeError.code === "PGRST205"
+          subscribeError.code === "42P01" || subscribeError.code === "PGRST205"
             ? "Newsletter signup is not set up yet. Please try again later."
             : "We couldn’t save your email. Please try again.",
         );
@@ -706,7 +707,9 @@ function Footer() {
       setEmail("");
     } catch (subscribeError) {
       console.error("Newsletter subscription request failed:", subscribeError);
-      setError("We couldn’t save your email. Check your connection and try again.");
+      setError(
+        "We couldn’t save your email. Check your connection and try again.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -823,7 +826,11 @@ function Shell({ children }) {
   return (
     <>
       {!isFullscreenRoute && <Header />}
-      <main className={isFullscreenRoute ? "shell-main fullscreen-route" : "shell-main"}>
+      <main
+        className={
+          isFullscreenRoute ? "shell-main fullscreen-route" : "shell-main"
+        }
+      >
         {children}
       </main>
       {!isFullscreenRoute && <Footer />}
@@ -1344,9 +1351,7 @@ function Shop() {
             : catalog.indexOf(a) - catalog.indexOf(b),
     );
   const isSalePage = params.get("sale") === "true";
-  const visibleCount = isSalePage
-    ? catalog.length
-    : shown.length;
+  const visibleCount = isSalePage ? catalog.length : shown.length;
 
   const toggle = (values, setValues, value) =>
     setValues(
@@ -1686,7 +1691,7 @@ function ProductPage() {
             </button>
           </div>
           <button
-            className="button button-outline-dark buy-now"
+            className={`button button-outline-dark buy-now`}
             onClick={() => addSelected(true)}
           >
             Buy now <ArrowRight size={16} />
@@ -2052,9 +2057,7 @@ function Cart() {
               <span>{naira(subtotal)}</span>
             </div>
             <div className="summary-row">
-              <span>
-                Estimated delivery
-              </span>
+              <span>Estimated delivery</span>
               <span>{shipping ? naira(shipping) : "Complimentary"}</span>
             </div>
             {discount > 0 && (
@@ -2136,7 +2139,9 @@ function Checkout() {
     setPaymentError("");
 
     if (!/^\d{8,15}$/.test(OWNER_WHATSAPP_NUMBER)) {
-      setPaymentError("WhatsApp ordering is temporarily unavailable. Please contact SIMPLECOTT.");
+      setPaymentError(
+        "WhatsApp ordering is temporarily unavailable. Please contact SIMPLECOTT.",
+      );
       return;
     }
 
@@ -2195,10 +2200,7 @@ function Checkout() {
 
   if (!user)
     return (
-      <Navigate
-        to="/account?return=%2Fcheckout&source=checkout"
-        replace
-      />
+      <Navigate to="/account?return=%2Fcheckout&source=checkout" replace />
     );
 
   if (!cart.length)
@@ -2219,10 +2221,7 @@ function Checkout() {
         </Link>
         <span>WHATSAPP ORDER</span>
       </div>
-      <form
-        className="checkout-layout"
-        onSubmit={sendOrderToWhatsApp}
-      >
+      <form className="checkout-layout" onSubmit={sendOrderToWhatsApp}>
         <div className="checkout-fields">
           <Link to="/cart" className="back-link">
             <ArrowLeft size={15} /> Back to bag
@@ -2421,9 +2420,14 @@ function Account() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const confirmationPending = searchParams.get("confirmed") === "true";
+  const resetPending = searchParams.get("reset") === "true";
   const confirmationHandled = useRef(false);
   const [mode, setMode] = useState(
-    confirmationPending ? "signin" : "signup",
+    resetPending
+      ? "update-password"
+      : confirmationPending
+        ? "signin"
+        : "signup",
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -2436,71 +2440,144 @@ function Account() {
 
   useEffect(() => {
     if (!confirmationPending || authLoading || confirmationHandled.current) {
-    return;
+      return;
     }
 
     confirmationHandled.current = true;
     let active = true;
     const finishEmailConfirmation = async () => {
-    const { error: signOutError } = await supabase.auth.signOut();
-    if (!active) return;
+      const { error: signOutError } = await supabase.auth.signOut();
+      if (!active) return;
 
-    if (signOutError) {
-      console.error(
-        "Email confirmed, but the confirmation session could not be ended:",
-        signOutError.message,
-      );
-      setError(
-        "Your email is confirmed, but we couldn't finish signing you out. Please try again.",
-      );
-      return;
-    }
+      if (signOutError) {
+        console.error(
+          "Email confirmed, but the confirmation session could not be ended:",
+          signOutError.message,
+        );
+        setError(
+          "Your email is confirmed, but we couldn't finish signing you out. Please try again.",
+        );
+        return;
+      }
 
-    setMode("signin");
-    setMessage("Email confirmed. Sign in to continue.");
-    navigate(
-      returnParam === "/shop"
-        ? "/account"
-        : `/account?return=${encodeURIComponent(returnTo)}`,
-      { replace: true },
-    );
+      setMode("signin");
+      setMessage("Email confirmed. Sign in to continue.");
+      navigate(
+        returnParam === "/shop"
+          ? "/account"
+          : `/account?return=${encodeURIComponent(returnTo)}`,
+        { replace: true },
+      );
     };
 
     finishEmailConfirmation().catch((confirmationError) => {
-    if (!active) return;
-    console.error("Could not finish email confirmation:", confirmationError);
-    setError("Your email is confirmed, but sign-in could not be prepared.");
+      if (!active) return;
+      console.error("Could not finish email confirmation:", confirmationError);
+      setError("Your email is confirmed, but sign-in could not be prepared.");
     });
 
     return () => {
-    active = false;
+      active = false;
     };
-  }, [
-    authLoading,
-    confirmationPending,
-    navigate,
-    returnParam,
-    returnTo,
-  ]);
+  }, [authLoading, confirmationPending, navigate, returnParam, returnTo]);
+
+  const clearFeedback = () => {
+    setError("");
+    setMessage("");
+  };
+
+  const friendlyAuthError = (authError) => {
+    const code = String(authError?.code || "").toLowerCase();
+    const raw = String(authError?.message || "").toLowerCase();
+
+    if (
+      code === "invalid_credentials" ||
+      raw.includes("invalid login credentials")
+    ) {
+      return "The email or password is incorrect. Check both and try again.";
+    }
+    if (raw.includes("email not confirmed")) {
+      return "Confirm your email first, then sign in.";
+    }
+    if (
+      raw.includes("user already registered") ||
+      raw.includes("already been registered")
+    ) {
+      return "An account already exists for this email. Sign in instead.";
+    }
+    if (
+      raw.includes("password should be") ||
+      raw.includes("weak password") ||
+      code === "weak_password"
+    ) {
+      return "Choose a stronger password with at least 6 characters.";
+    }
+    if (
+      raw.includes("invalid email") ||
+      raw.includes("unable to validate email")
+    ) {
+      return "Enter a valid email address.";
+    }
+    if (raw.includes("rate limit") || raw.includes("too many requests")) {
+      return "Too many attempts. Wait a moment and try again.";
+    }
+
+    return (
+      authError?.message ||
+      "Could not complete account access. Please try again."
+    );
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setBusy(true);
-    setError("");
-    setMessage("");
+    clearFeedback();
 
     const formData = new FormData(event.currentTarget);
     const email = String(formData.get("email") || "").trim();
-    const password = String(formData.get("password") || "");
 
     try {
+      if (mode === "recover") {
+        const { error: recoverError } =
+          await supabase.auth.resetPasswordForEmail(email, {
+            redirectTo: `${window.location.origin}/account?reset=true&return=${encodeURIComponent(returnTo)}`,
+          });
+        if (recoverError) throw recoverError;
+        setMessage(
+          "Password reset link sent. Check your email inbox and spam folder.",
+        );
+        setMode("signin");
+        return;
+      }
+
+      if (mode === "update-password") {
+        if (!user) {
+          throw new Error(
+            "This password reset link is missing or has expired. Request a new link.",
+          );
+        }
+        const password = String(formData.get("password") || "");
+        const confirmPassword = String(formData.get("confirm-password") || "");
+        if (password !== confirmPassword) {
+          throw new Error("The passwords do not match. Try again.");
+        }
+        const { error: updateError } = await supabase.auth.updateUser({
+          password,
+        });
+        if (updateError) throw updateError;
+        setMessage("Your password has been updated. You’re signed in.");
+        navigate(`/account`, { replace: true });
+        return;
+      }
+
+      const password = String(formData.get("password") || "");
       const result =
         mode === "signup"
           ? await supabase.auth.signUp({
               email,
               password,
               options: {
-                emailRedirectTo: `${window.location.origin}/account?confirmed=true`,
+                emailRedirectTo: `${window.location.origin}/account?confirmed=true&return=${encodeURIComponent(returnTo)}`,
               },
             })
           : await supabase.auth.signInWithPassword({ email, password });
@@ -2518,7 +2595,7 @@ function Account() {
       navigate(returnTo, { replace: true });
     } catch (submitError) {
       console.error("Account authentication failed:", submitError);
-      setError(submitError.message || "Could not complete account access.");
+      setError(friendlyAuthError(submitError));
     } finally {
       setBusy(false);
     }
@@ -2528,6 +2605,90 @@ function Account() {
     return (
       <div className="account-page page-pad" role="status">
         <p>Checking your account…</p>
+      </div>
+    );
+  }
+
+  if (resetPending && mode === "update-password") {
+    if (!user) {
+      return (
+        <div className="account-page page-pad">
+          <span className="account-mark">S/C</span>
+          <h1>Reset link expired.</h1>
+          <p>
+            This password reset link is missing or has expired. Request a new
+            link below.
+          </p>
+          {error && (
+            <p className="form-message error-message" role="alert">
+              {error}
+            </p>
+          )}
+          {message && (
+            <p className="account-feedback" role="status">
+              {message}
+            </p>
+          )}
+          <button
+            className="button button-dark"
+            type="button"
+            onClick={() => {
+              setMode("recover");
+              clearFeedback();
+              navigate(`/account?return=${encodeURIComponent(returnTo)}`, {
+                replace: true,
+              });
+            }}
+          >
+            Request new reset link
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="account-page page-pad">
+        <span className="account-mark">S/C</span>
+        <h1>Choose a new password.</h1>
+        <p>Enter and confirm your new password to secure your account.</p>
+        <form onSubmit={handleSubmit}>
+          <label>
+            New password
+            <input
+              type="password"
+              name="password"
+              autoComplete="new-password"
+              minLength={6}
+              required
+              placeholder="At least 6 characters"
+            />
+          </label>
+          <label>
+            Confirm new password
+            <input
+              type="password"
+              name="confirm-password"
+              autoComplete="new-password"
+              minLength={6}
+              required
+              placeholder="Repeat your new password"
+            />
+          </label>
+          {error && (
+            <p className="account-feedback error-message" role="alert">
+              {error}
+            </p>
+          )}
+          {message && (
+            <p className="account-feedback" role="status">
+              {message}
+            </p>
+          )}
+          <button className="button button-dark" type="submit" disabled={busy}>
+            {busy ? "Please wait…" : "Update password"}
+            {!busy && <ArrowRight size={16} />}
+          </button>
+        </form>
       </div>
     );
   }
@@ -2547,38 +2708,46 @@ function Account() {
 
   return (
     <div className="account-page page-pad">
-      <div className="account-mode-switch" aria-label="Account access">
-        <button
-          className={mode === "signin" ? "active" : ""}
-          type="button"
-          aria-pressed={mode === "signin"}
-          onClick={() => {
-            setMode("signin");
-            setError("");
-            setMessage("");
-          }}
-        >
-          Sign in
-        </button>
-        <button
-          className={mode === "signup" ? "active" : ""}
-          type="button"
-          aria-pressed={mode === "signup"}
-          onClick={() => {
-            setMode("signup");
-            setError("");
-            setMessage("");
-          }}
-        >
-          Create account
-        </button>
-      </div>
+      {mode !== "recover" && (
+        <div className="account-mode-switch" aria-label="Account access">
+          <button
+            className={mode === "signin" ? "active" : ""}
+            type="button"
+            aria-pressed={mode === "signin"}
+            onClick={() => {
+              setMode("signin");
+              clearFeedback();
+            }}
+          >
+            Sign in
+          </button>
+          <button
+            className={mode === "signup" ? "active" : ""}
+            type="button"
+            aria-pressed={mode === "signup"}
+            onClick={() => {
+              setMode("signup");
+              clearFeedback();
+            }}
+          >
+            Create account
+          </button>
+        </div>
+      )}
       <span className="account-mark">S/C</span>
-      <h1>{mode === "signup" ? "Create your account." : "Welcome back."}</h1>
+      <h1>
+        {mode === "signup"
+          ? "Create your account."
+          : mode === "recover"
+            ? "Reset your password."
+            : "Welcome back."}
+      </h1>
       <p>
         {mode === "signup"
           ? "Create an account to save your bag and shop with SIMPLECOTT."
-          : "Sign in to access your account and shopping bag."}
+          : mode === "recover"
+            ? "Enter your email address and we’ll send you a secure reset link."
+            : "Sign in to access your account and shopping bag."}
       </p>
       <form onSubmit={handleSubmit}>
         <label>
@@ -2591,21 +2760,35 @@ function Account() {
             placeholder="you@example.com"
           />
         </label>
-        <label>
-          Password
-          <input
-            type="password"
-            name="password"
-            autoComplete={
-              mode === "signup" ? "new-password" : "current-password"
-            }
-            minLength={6}
-            required
-            placeholder="At least 6 characters"
-          />
-        </label>
+        {mode !== "recover" && (
+          <label>
+            Password
+            <input
+              type="password"
+              name="password"
+              autoComplete={
+                mode === "signup" ? "new-password" : "current-password"
+              }
+              minLength={6}
+              required
+              placeholder="At least 6 characters"
+            />
+          </label>
+        )}
+        {mode === "signin" && (
+          <button
+            className="account-forgot-link"
+            type="button"
+            onClick={() => {
+              setMode("recover");
+              clearFeedback();
+            }}
+          >
+            Forgot your password?
+          </button>
+        )}
         {error && (
-          <p className="form-message error-message" role="alert">
+          <p className="account-feedback error-message" role="alert">
             {error}
           </p>
         )}
@@ -2614,14 +2797,28 @@ function Account() {
             {message}
           </p>
         )}
-        <button className="button button-dark" disabled={busy}>
+        <button className="button button-dark" type="submit" disabled={busy}>
           {busy
             ? "Please wait…"
             : mode === "signup"
               ? "Create account"
-              : "Sign in"}
+              : mode === "recover"
+                ? "Send reset link"
+                : "Sign in"}
           {!busy && <ArrowRight size={16} />}
         </button>
+        {mode === "recover" && (
+          <button
+            className="account-back-link"
+            type="button"
+            onClick={() => {
+              setMode("signin");
+              clearFeedback();
+            }}
+          >
+            <ArrowLeft size={14} /> Back to sign in
+          </button>
+        )}
       </form>
       <Link to="/shop" className="text-action account-explore-link">
         Explore clothing <ArrowRight size={16} />
@@ -2710,18 +2907,20 @@ function Admin() {
       }
       tableName.current = table;
       const data = await fetchProductsFromTable(table);
-      setProductsList(data.map((product) => ({
-        ...product,
-        colors: Array.isArray(product.colors)
-          ? product.colors
-          : toList(product.colors || ""),
-        color_names: Array.isArray(product.color_names)
-          ? product.color_names
-          : toList(product.color_names || ""),
-        sizes: Array.isArray(product.sizes)
-          ? product.sizes
-          : toList(product.sizes || ""),
-      })));
+      setProductsList(
+        data.map((product) => ({
+          ...product,
+          colors: Array.isArray(product.colors)
+            ? product.colors
+            : toList(product.colors || ""),
+          color_names: Array.isArray(product.color_names)
+            ? product.color_names
+            : toList(product.color_names || ""),
+          sizes: Array.isArray(product.sizes)
+            ? product.sizes
+            : toList(product.sizes || ""),
+        })),
+      );
     } catch (loadError) {
       setError(loadError.message || "Could not load products.");
     } finally {
@@ -2802,7 +3001,9 @@ function Admin() {
         .eq("id", productId);
       if (deleteError) throw deleteError;
       await refreshCatalog();
-      setProductsList((current) => current.filter((item) => item.id !== productId));
+      setProductsList((current) =>
+        current.filter((item) => item.id !== productId),
+      );
       if (editingId === productId) resetForm();
       setMessage("Product deleted.");
     } catch (deleteError) {
@@ -2925,7 +3126,10 @@ function Admin() {
       <h1>Admin panel.</h1>
       <p>Manage the product catalog, edit listings, and remove products.</p>
 
-      <form onSubmit={handleSubmit} style={{ width: "min(100%, 760px)", textAlign: "left" }}>
+      <form
+        onSubmit={handleSubmit}
+        style={{ width: "min(100%, 760px)", textAlign: "left" }}
+      >
         <div
           style={{
             display: "grid",
@@ -3000,7 +3204,9 @@ function Admin() {
             Secondary image URL or upload
             <input
               value={form.secondImage}
-              onChange={(event) => updateField("secondImage", event.target.value)}
+              onChange={(event) =>
+                updateField("secondImage", event.target.value)
+              }
               placeholder="https://example.com/product-alt.jpg"
             />
             <input
@@ -3019,9 +3225,20 @@ function Admin() {
             Short description
             <textarea
               value={form.description}
-              onChange={(event) => updateField("description", event.target.value)}
+              onChange={(event) =>
+                updateField("description", event.target.value)
+              }
               placeholder="A clean, easy layer for the everyday rhythm."
-              style={{ width: "100%", minHeight: "88px", marginTop: "6px", padding: "10px", border: "1px solid #c8c5bc", background: "transparent", resize: "vertical", font: "inherit" }}
+              style={{
+                width: "100%",
+                minHeight: "88px",
+                marginTop: "6px",
+                padding: "10px",
+                border: "1px solid #c8c5bc",
+                background: "transparent",
+                resize: "vertical",
+                font: "inherit",
+              }}
             />
           </label>
           <label style={{ gridColumn: "1 / -1" }}>
@@ -3030,7 +3247,16 @@ function Admin() {
               value={form.details}
               onChange={(event) => updateField("details", event.target.value)}
               placeholder="Relaxed fit, brushed cotton, tailored finish."
-              style={{ width: "100%", minHeight: "96px", marginTop: "6px", padding: "10px", border: "1px solid #c8c5bc", background: "transparent", resize: "vertical", font: "inherit" }}
+              style={{
+                width: "100%",
+                minHeight: "96px",
+                marginTop: "6px",
+                padding: "10px",
+                border: "1px solid #c8c5bc",
+                background: "transparent",
+                resize: "vertical",
+                font: "inherit",
+              }}
             />
           </label>
           <label>
@@ -3053,7 +3279,9 @@ function Admin() {
             Colour names (comma separated)
             <input
               value={form.colorNames}
-              onChange={(event) => updateField("colorNames", event.target.value)}
+              onChange={(event) =>
+                updateField("colorNames", event.target.value)
+              }
               placeholder="Black, Cream, Sand"
             />
           </label>
@@ -3069,7 +3297,9 @@ function Admin() {
             <input
               type="checkbox"
               checked={form.newArrival}
-              onChange={(event) => updateField("newArrival", event.target.checked)}
+              onChange={(event) =>
+                updateField("newArrival", event.target.checked)
+              }
             />
             Show in new arrivals
           </label>
@@ -3077,7 +3307,9 @@ function Admin() {
             <input
               type="checkbox"
               checked={form.bestSeller}
-              onChange={(event) => updateField("bestSeller", event.target.checked)}
+              onChange={(event) =>
+                updateField("bestSeller", event.target.checked)
+              }
             />
             Best seller
           </label>
@@ -3089,13 +3321,27 @@ function Admin() {
           </div>
         )}
         {error && (
-          <div className="form-message error-message" style={{ marginTop: "18px" }}>
+          <div
+            className="form-message error-message"
+            style={{ marginTop: "18px" }}
+          >
             {error}
           </div>
         )}
 
-        <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginTop: "18px" }}>
-          <button className="button button-dark" type="submit" disabled={saving}>
+        <div
+          style={{
+            display: "flex",
+            gap: "12px",
+            flexWrap: "wrap",
+            marginTop: "18px",
+          }}
+        >
+          <button
+            className="button button-dark"
+            type="submit"
+            disabled={saving}
+          >
             {saving ? "Saving..." : editingId ? "Save product" : "Add product"}
           </button>
           {editingId && (
@@ -3135,14 +3381,25 @@ function Admin() {
                 <div>
                   <strong>{product.name}</strong>
                   <div style={{ color: "#575349", fontSize: "0.9rem" }}>
-                    {product.category} · ₦{Number(product.price || 0).toLocaleString()} · {product.badge || "Product"}
+                    {product.category} · ₦
+                    {Number(product.price || 0).toLocaleString()} ·{" "}
+                    {product.badge || "Product"}
                   </div>
                 </div>
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  <button type="button" className="text-action" onClick={() => handleEdit(product)}>
+                  <button
+                    type="button"
+                    className="text-action"
+                    onClick={() => handleEdit(product)}
+                  >
                     Edit
                   </button>
-                  <button type="button" className="text-action" style={{ color: "#8d2b2b" }} onClick={() => handleDelete(product.id)}>
+                  <button
+                    type="button"
+                    className="text-action"
+                    style={{ color: "#8d2b2b" }}
+                    onClick={() => handleDelete(product.id)}
+                  >
                     Delete
                   </button>
                 </div>

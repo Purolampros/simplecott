@@ -1551,7 +1551,6 @@ img {
 .buy-now {
   width: 100%;
   min-height: 44px;
-  margin-top: 9px;
 }
 .size-prompt {
   margin: 8px 0 0;
@@ -1990,6 +1989,7 @@ img {
 .summary-row small {
   color: var(--muted);
   font-size: 8px;
+  font-weight: 400;
 }
 .discount-row {
   color: #4b5a39;
@@ -2446,6 +2446,41 @@ img {
 }
 .account-page form > .button {
   width: 100%;
+}
+.account-forgot-link,
+.account-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: -8px 0 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #55564f;
+  font-size: 9px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.account-forgot-link:hover,
+.account-back-link:hover {
+  color: var(--ink);
+}
+.account-back-link {
+  margin: 16px 0 0;
+}
+.account-page > .form-message {
+  position: static;
+  margin: 12px 0 18px;
+}
+.account-page .error-message.account-feedback {
+  border: 1px solid rgba(138, 62, 44, 0.25);
+  background: #efe5df;
+}
+.account-page .account-feedback {
+  width: 100%;
+  font-size: 10px;
+  line-height: 1.5;
 }
 .account-page > .text-action {
   margin-top: 24px;
