@@ -61,6 +61,12 @@ const resolveProductImage = (imageUrl) =>
     ? `${import.meta.env.BASE_URL}${imageUrl}`
     : imageUrl;
 
+const resolveAppUrl = (path, search = "") => {
+  const base = String(import.meta.env.BASE_URL || "/").replace(/\/$/, "");
+  const route = path.startsWith("/") ? path : `/${path}`;
+  return `${window.location.origin}${base}${route}${search}`;
+};
+
 const resolveProductTable = async () => {
   for (const tableName of PRODUCT_TABLE_CANDIDATES) {
     const { error } = await supabase.from(tableName).select("id").limit(1);
@@ -2274,7 +2280,7 @@ function Checkout() {
                 State
                 <input name="state" autoComplete="address-level1" required />
               </label>
-            </div>
+                                  </div>
             <div className="field-pair">
               <label>
                 Postcode <span>(if applicable)</span>
@@ -2432,11 +2438,11 @@ function Account() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const returnParam = searchParams.get("return") || "/shop";
+  const returnParam = searchParams.get("return") || "/";
   const returnTo =
     returnParam.startsWith("/") && !returnParam.startsWith("//")
       ? returnParam
-      : "/shop";
+      : "/";
 
   useEffect(() => {
     if (!confirmationPending || authLoading || confirmationHandled.current) {
@@ -2462,12 +2468,7 @@ function Account() {
 
       setMode("signin");
       setMessage("Email confirmed. Sign in to continue.");
-      navigate(
-        returnParam === "/shop"
-          ? "/account"
-          : `/account?return=${encodeURIComponent(returnTo)}`,
-        { replace: true },
-      );
+      navigate(returnTo, { replace: true });
     };
 
     finishEmailConfirmation().catch((confirmationError) => {
@@ -2540,7 +2541,10 @@ function Account() {
       if (mode === "recover") {
         const { error: recoverError } =
           await supabase.auth.resetPasswordForEmail(email, {
-            redirectTo: `${window.location.origin}/account?reset=true&return=${encodeURIComponent(returnTo)}`,
+            redirectTo: resolveAppUrl(
+              "/account",
+              `?reset=true&return=${encodeURIComponent(returnTo)}`,
+            ),
           });
         if (recoverError) throw recoverError;
         setMessage(
@@ -2566,7 +2570,7 @@ function Account() {
         });
         if (updateError) throw updateError;
         setMessage("Your password has been updated. You’re signed in.");
-        navigate(`/account`, { replace: true });
+        navigate(returnTo, { replace: true });
         return;
       }
 
@@ -3424,7 +3428,7 @@ function EmailCaptureGate() {
   const [busy, setBusy] = useState(false);
   const { addToCart, catalog } = useStore();
 
-  const returnTo = searchParams.get("return") || "/shop";
+  const returnTo = searchParams.get("return") || "/";
   const source = searchParams.get("source") || "email-gate";
 
   const handleSubmit = async (event) => {
