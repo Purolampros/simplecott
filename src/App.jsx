@@ -61,6 +61,13 @@ const resolveProductImage = (imageUrl) =>
     ? `${import.meta.env.BASE_URL}${imageUrl}`
     : imageUrl;
 
+const resolveAbsoluteProductImage = (imageUrl) => {
+  const resolved = resolveProductImage(imageUrl);
+  if (!resolved) return "";
+  if (/^(?:https?:|data:|blob:)/i.test(resolved)) return resolved;
+  return `${window.location.origin}${resolved.startsWith("/") ? resolved : `/${resolved}`}`;
+};
+
 const resolveAppUrl = (path, search = "") => {
   const base = String(import.meta.env.BASE_URL || "/").replace(/\/$/, "");
   const route = path.startsWith("/") ? path : `/${path}`;
@@ -303,6 +310,25 @@ const consumePendingBagItem = () => {
   } catch {
     return null;
   }
+};
+
+const RESET_COOLDOWN_SECONDS = 60;
+const RESET_COOLDOWN_STORAGE_KEY = "simplecott:password-reset-cooldown-until";
+
+const getResetCooldownRemaining = () => {
+  const expiresAt = Number(
+    window.localStorage.getItem(RESET_COOLDOWN_STORAGE_KEY) || 0,
+  );
+  return expiresAt > Date.now()
+    ? Math.ceil((expiresAt - Date.now()) / 1000)
+    : 0;
+};
+
+const formatResetCooldown = (seconds) => {
+  const safeSeconds = Math.max(0, Number(seconds) || 0);
+  const minutes = Math.floor(safeSeconds / 60);
+  const remainder = safeSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
 };
 
 function StoreProvider({ children }) {
@@ -2162,6 +2188,17 @@ function Checkout() {
       })
       .filter(Boolean)
       .join("\n");
+
+    const uniqueProductImages = [
+      ...new Set(
+        cart
+          .map((item) => catalog.find((piece) => piece.id === item.id)?.image)
+          .filter(Boolean)
+          .map((image) => resolveAbsoluteProductImage(image))
+          .filter(Boolean),
+      ),
+    ];
+
     const address = [
       delivery.address,
       delivery.city,
@@ -2178,6 +2215,13 @@ function Checkout() {
       "Items:",
       orderItems || "Order items unavailable",
       "",
+      ...(uniqueProductImages.length
+        ? [
+            "Product images:",
+            ...uniqueProductImages.map((url, index) => `${index + 1}. ${url}`),
+            "",
+          ]
+        : []),
       `Subtotal: ${naira(subtotal)}`,
       `Delivery: ${shipping ? naira(shipping) : "Complimentary"}`,
       ...(discount > 0 ? [`Discount: -${naira(discount)}`] : []),
@@ -2246,9 +2290,6 @@ function Checkout() {
                 readOnly
               />
             </label>
-            <label className="checkbox-row">
-              <input type="checkbox" /> Keep me posted on new pieces
-            </label>
           </section>
           <section className="checkout-block">
             <h2>Where should we send it?</h2>
@@ -2280,7 +2321,7 @@ function Checkout() {
                 State
                 <input name="state" autoComplete="address-level1" required />
               </label>
-                                  </div>
+            </div>
             <div className="field-pair">
               <label>
                 Postcode <span>(if applicable)</span>
@@ -2308,17 +2349,29 @@ function Checkout() {
           </section>
           <section className="checkout-block">
             <h2>Delivery</h2>
-            <label className="delivery-option">
-              <input type="radio" name="delivery" defaultChecked />
-              <span>
-                <strong>Standard delivery</strong>
-                <small>Delivery timing will be confirmed by SIMPLECOTT</small>
-              </span>
-              <b>{shipping ? naira(shipping) : "Complimentary"}</b>
+            <div className="field-pair">
+              <label>
+                Delivery method
+                <select name="deliveryMethod" defaultValue="standard">
+                  <option value="standard">Standard delivery</option>
+                  <option value="express">Express delivery</option>
+                </select>
+              </label>
+              <label>
+                Delivery time
+                <select name="deliveryTime" defaultValue="asap">
+                  <option value="asap">As soon as possible</option>
+                  <option value="scheduled">Scheduled</option>
+                </select>
+              </label>
+            </div>
+            <label>
+              Special instructions
+              <textarea
+                name="instructions"
+                placeholder="Any specific requests for delivery?"
+              />
             </label>
-            <p className="checkout-helper">
-              Orders over ₦150,000 qualify for free delivery.
-            </p>
           </section>
           <section className="checkout-block">
             <h2>Place your order</h2>
@@ -2445,42 +2498,21 @@ function Account() {
       : "/";
 
   useEffect(() => {
-    if (!confirmationPending || authLoading || confirmationHandled.current) {
-      return;
-    }
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event !== "PASSWORD_RECOVERY") return;
 
-    confirmationHandled.current = true;
-    let active = true;
-    const finishEmailConfirmation = async () => {
-      const { error: signOutError } = await supabase.auth.signOut();
-      if (!active) return;
-
-      if (signOutError) {
-        console.error(
-          "Email confirmed, but the confirmation session could not be ended:",
-          signOutError.message,
-        );
-        setError(
-          "Your email is confirmed, but we couldn't finish signing you out. Please try again.",
-        );
-        return;
-      }
-
-      setMode("signin");
-      setMessage("Email confirmed. Sign in to continue.");
-      navigate(returnTo, { replace: true });
-    };
-
-    finishEmailConfirmation().catch((confirmationError) => {
-      if (!active) return;
-      console.error("Could not finish email confirmation:", confirmationError);
-      setError("Your email is confirmed, but sign-in could not be prepared.");
+      setMode("update-password");
+      setError("");
+      setMessage("");
+      navigate(`/account?reset=true&return=${encodeURIComponent(returnTo)}`, {
+        replace: true,
+      });
     });
 
-    return () => {
-      active = false;
-    };
-  }, [authLoading, confirmationPending, navigate, returnParam, returnTo]);
+    return () => subscription.unsubscribe();
+  }, [navigate, returnTo]);
 
   const clearFeedback = () => {
     setError("");
@@ -2581,7 +2613,10 @@ function Account() {
               email,
               password,
               options: {
-                emailRedirectTo: `${window.location.origin}/account?confirmed=true&return=${encodeURIComponent(returnTo)}`,
+                emailRedirectTo: resolveAppUrl(
+                  "/account",
+                  `?confirmed=true&return=${encodeURIComponent(returnTo)}`,
+                ),
               },
             })
           : await supabase.auth.signInWithPassword({ email, password });
