@@ -2646,6 +2646,29 @@ img {
   color: #c1c6ab;
 }
 
+.reset-cooldown {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -4px 0 14px;
+  padding: 11px 13px;
+  border: 1px solid #c8c5bc;
+  background: #f2f1ec;
+  color: #55564f;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+.reset-cooldown strong {
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 16px;
+  letter-spacing: 0.08em;
+}
+.account-page .button-dark:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
 @keyframes hero-arrive {
   from {
     transform: scale(1.045);
