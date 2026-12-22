@@ -47,7 +47,7 @@ const OWNER_WHATSAPP_NUMBER = (
   import.meta.env.VITE_OWNER_WHATSAPP_NUMBER || "+2349134437567"
 ).replace(/\D/g, "");
 const ADMIN_ALLOWLIST = (
-  import.meta.env.VITE_ADMIN_ALLOWLIST || "purolampros@gmail.com"
+  import.meta.env.VITE_ADMIN_ALLOWLIST || "rabiukehindeilesanmi@gmail.com"
 )
   .split(",")
   .map((value) => value.trim().toLowerCase())
@@ -2270,6 +2270,7 @@ function Checkout() {
         <Link to="/" className="wordmark">
           SIMPLECOTT<span>®</span>
         </Link>
+
         <span>WHATSAPP ORDER</span>
       </div>
       <form className="checkout-layout" onSubmit={sendOrderToWhatsApp}>
