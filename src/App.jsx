@@ -47,7 +47,7 @@ const OWNER_WHATSAPP_NUMBER = (
   import.meta.env.VITE_OWNER_WHATSAPP_NUMBER || "+2349134437567"
 ).replace(/\D/g, "");
 const ADMIN_ALLOWLIST = (
-  import.meta.env.VITE_ADMIN_ALLOWLIST || "rabiukehindeilesanmi@gmail.com"
+  import.meta.env.VITE_ADMIN_ALLOWLIST || "purolampros@gmail.com"
 )
   .split(",")
   .map((value) => value.trim().toLowerCase())
@@ -60,6 +60,13 @@ const resolveProductImage = (imageUrl) =>
   imageUrl && !/^(?:https?:|data:|blob:|\/)/i.test(imageUrl)
     ? `${import.meta.env.BASE_URL}${imageUrl}`
     : imageUrl;
+
+const resolveAbsoluteProductImage = (imageUrl) => {
+  const resolved = resolveProductImage(imageUrl);
+  if (!resolved) return "";
+  if (/^(?:https?:|data:|blob:)/i.test(resolved)) return resolved;
+  return `${window.location.origin}${resolved.startsWith("/") ? resolved : `/${resolved}`}`;
+};
 
 const resolveAppUrl = (path, search = "") => {
   const base = String(import.meta.env.BASE_URL || "/").replace(/\/$/, "");
@@ -303,6 +310,25 @@ const consumePendingBagItem = () => {
   } catch {
     return null;
   }
+};
+
+const RESET_COOLDOWN_SECONDS = 15 * 60;
+const RESET_COOLDOWN_STORAGE_KEY = "simplecott:password-reset-cooldown-until";
+
+const getResetCooldownRemaining = () => {
+  const expiresAt = Number(
+    window.localStorage.getItem(RESET_COOLDOWN_STORAGE_KEY) || 0,
+  );
+  return expiresAt > Date.now()
+    ? Math.ceil((expiresAt - Date.now()) / 1000)
+    : 0;
+};
+
+const formatResetCooldown = (seconds) => {
+  const safeSeconds = Math.max(0, Number(seconds) || 0);
+  const minutes = Math.floor(safeSeconds / 60);
+  const remainder = safeSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
 };
 
 function StoreProvider({ children }) {
@@ -2158,10 +2184,22 @@ function Checkout() {
       .map((item) => {
         const product = catalog.find((piece) => piece.id === item.id);
         if (!product) return null;
-        return `• ${product.name} — Qty ${item.quantity}, Size ${item.size}, Color ${item.color} — ${naira(product.price * item.quantity)}`;
+        const productImage = resolveAbsoluteProductImage(product.image);
+        return `• ${product.name} — Qty ${item.quantity}, Size ${item.size}, Color ${item.color} — ${naira(product.price * item.quantity)}${productImage ? `\n  Image: ${productImage}` : ""}`;
       })
       .filter(Boolean)
       .join("\n");
+
+    const uniqueProductImages = [
+      ...new Set(
+        cart
+          .map((item) => catalog.find((piece) => piece.id === item.id)?.image)
+          .filter(Boolean)
+          .map((image) => resolveAbsoluteProductImage(image))
+          .filter(Boolean),
+      ),
+    ];
+
     const address = [
       delivery.address,
       delivery.city,
@@ -2178,6 +2216,13 @@ function Checkout() {
       "Items:",
       orderItems || "Order items unavailable",
       "",
+      ...(uniqueProductImages.length
+        ? [
+            "Product images:",
+            ...uniqueProductImages.map((url, index) => `${index + 1}. ${url}`),
+            "",
+          ]
+        : []),
       `Subtotal: ${naira(subtotal)}`,
       `Delivery: ${shipping ? naira(shipping) : "Complimentary"}`,
       ...(discount > 0 ? [`Discount: -${naira(discount)}`] : []),
@@ -2246,9 +2291,6 @@ function Checkout() {
                 readOnly
               />
             </label>
-            <label className="checkbox-row">
-              <input type="checkbox" /> Keep me posted on new pieces
-            </label>
           </section>
           <section className="checkout-block">
             <h2>Where should we send it?</h2>
@@ -2280,7 +2322,7 @@ function Checkout() {
                 State
                 <input name="state" autoComplete="address-level1" required />
               </label>
-                                  </div>
+            </div>
             <div className="field-pair">
               <label>
                 Postcode <span>(if applicable)</span>
@@ -2308,17 +2350,29 @@ function Checkout() {
           </section>
           <section className="checkout-block">
             <h2>Delivery</h2>
-            <label className="delivery-option">
-              <input type="radio" name="delivery" defaultChecked />
-              <span>
-                <strong>Standard delivery</strong>
-                <small>Delivery timing will be confirmed by SIMPLECOTT</small>
-              </span>
-              <b>{shipping ? naira(shipping) : "Complimentary"}</b>
+            <div className="field-pair">
+              <label>
+                Delivery method
+                <select name="deliveryMethod" defaultValue="standard">
+                  <option value="standard">Standard delivery</option>
+                  <option value="express">Express delivery</option>
+                </select>
+              </label>
+              <label>
+                Delivery time
+                <select name="deliveryTime" defaultValue="asap">
+                  <option value="asap">As soon as possible</option>
+                  <option value="scheduled">Scheduled</option>
+                </select>
+              </label>
+            </div>
+            <label>
+              Special instructions
+              <textarea
+                name="instructions"
+                placeholder="Any specific requests for delivery?"
+              />
             </label>
-            <p className="checkout-helper">
-              Orders over ₦150,000 qualify for free delivery.
-            </p>
           </section>
           <section className="checkout-block">
             <h2>Place your order</h2>
@@ -2436,6 +2490,9 @@ function Account() {
         : "signup",
   );
   const [busy, setBusy] = useState(false);
+  const [resetCooldown, setResetCooldown] = useState(() =>
+    getResetCooldownRemaining(),
+  );
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const returnParam = searchParams.get("return") || "/";
@@ -2445,42 +2502,21 @@ function Account() {
       : "/";
 
   useEffect(() => {
-    if (!confirmationPending || authLoading || confirmationHandled.current) {
-      return;
-    }
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event !== "PASSWORD_RECOVERY") return;
 
-    confirmationHandled.current = true;
-    let active = true;
-    const finishEmailConfirmation = async () => {
-      const { error: signOutError } = await supabase.auth.signOut();
-      if (!active) return;
-
-      if (signOutError) {
-        console.error(
-          "Email confirmed, but the confirmation session could not be ended:",
-          signOutError.message,
-        );
-        setError(
-          "Your email is confirmed, but we couldn't finish signing you out. Please try again.",
-        );
-        return;
-      }
-
-      setMode("signin");
-      setMessage("Email confirmed. Sign in to continue.");
-      navigate(returnTo, { replace: true });
-    };
-
-    finishEmailConfirmation().catch((confirmationError) => {
-      if (!active) return;
-      console.error("Could not finish email confirmation:", confirmationError);
-      setError("Your email is confirmed, but sign-in could not be prepared.");
+      setMode("update-password");
+      setError("");
+      setMessage("");
+      navigate(`/account?reset=true&return=${encodeURIComponent(returnTo)}`, {
+        replace: true,
+      });
     });
 
-    return () => {
-      active = false;
-    };
-  }, [authLoading, confirmationPending, navigate, returnParam, returnTo]);
+    return () => subscription.unsubscribe();
+  }, [navigate, returnTo]);
 
   const clearFeedback = () => {
     setError("");
@@ -2519,8 +2555,12 @@ function Account() {
     ) {
       return "Enter a valid email address.";
     }
-    if (raw.includes("rate limit") || raw.includes("too many requests")) {
-      return "Too many attempts. Wait a moment and try again.";
+    if (
+      raw.includes("rate limit") ||
+      raw.includes("too many requests") ||
+      code === "over_email_send_rate_limit"
+    ) {
+      return "Password reset emails are temporarily rate-limited. Wait 15 minutes, then request one new link.";
     }
 
     return (
@@ -2539,6 +2579,13 @@ function Account() {
 
     try {
       if (mode === "recover") {
+        const cooldownRemaining = getResetCooldownRemaining();
+        if (cooldownRemaining > 0) {
+          throw new Error(
+            `Please wait ${formatResetCooldown(cooldownRemaining)} before requesting another reset email.`,
+          );
+        }
+
         const { error: recoverError } =
           await supabase.auth.resetPasswordForEmail(email, {
             redirectTo: resolveAppUrl(
@@ -2547,6 +2594,12 @@ function Account() {
             ),
           });
         if (recoverError) throw recoverError;
+
+        window.localStorage.setItem(
+          RESET_COOLDOWN_STORAGE_KEY,
+          String(Date.now() + RESET_COOLDOWN_SECONDS * 1000),
+        );
+        setResetCooldown(RESET_COOLDOWN_SECONDS);
         setMessage(
           "Password reset link sent. Check your email inbox and spam folder.",
         );
@@ -2581,7 +2634,10 @@ function Account() {
               email,
               password,
               options: {
-                emailRedirectTo: `${window.location.origin}/account?confirmed=true&return=${encodeURIComponent(returnTo)}`,
+                emailRedirectTo: resolveAppUrl(
+                  "/account",
+                  `?confirmed=true&return=${encodeURIComponent(returnTo)}`,
+                ),
               },
             })
           : await supabase.auth.signInWithPassword({ email, password });
@@ -2599,11 +2655,82 @@ function Account() {
       navigate(returnTo, { replace: true });
     } catch (submitError) {
       console.error("Account authentication failed:", submitError);
+      const isResetRateLimited =
+        mode === "recover" &&
+        (String(submitError?.code || "").toLowerCase() ===
+          "over_email_send_rate_limit" ||
+          String(submitError?.message || "")
+            .toLowerCase()
+            .includes("rate limit") ||
+          String(submitError?.message || "")
+            .toLowerCase()
+            .includes("too many requests"));
+
+      if (isResetRateLimited) {
+        window.localStorage.setItem(
+          RESET_COOLDOWN_STORAGE_KEY,
+          String(Date.now() + RESET_COOLDOWN_SECONDS * 1000),
+        );
+        setResetCooldown(RESET_COOLDOWN_SECONDS);
+      }
+
       setError(friendlyAuthError(submitError));
     } finally {
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      const remaining = getResetCooldownRemaining();
+      setResetCooldown(remaining);
+      if (remaining === 0) {
+        window.clearInterval(interval);
+      }
+    }, 1000);
+
+    return () => window.clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    if (!resetPending) return;
+
+    const recoveryCode = searchParams.get("code");
+    if (!recoveryCode) return;
+
+    let active = true;
+    supabase.auth
+      .exchangeCodeForSession(recoveryCode)
+      .then(({ error: exchangeError }) => {
+        if (!active) return;
+        if (exchangeError) {
+          setError(
+            "This password reset link is invalid or has expired. Request a new link.",
+          );
+          setMode("recover");
+          navigate(`/account?return=${encodeURIComponent(returnTo)}`, {
+            replace: true,
+          });
+          return;
+        }
+        setMode("update-password");
+        setError("");
+        navigate(`/account?reset=true&return=${encodeURIComponent(returnTo)}`, {
+          replace: true,
+        });
+      })
+      .catch(() => {
+        if (!active) return;
+        setError(
+          "Could not open this password reset link. Request a new link.",
+        );
+        setMode("recover");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [navigate, resetPending, returnTo, searchParams]);
 
   if (authLoading) {
     return (
@@ -2801,15 +2928,23 @@ function Account() {
             {message}
           </p>
         )}
-        <button className="button button-dark" type="submit" disabled={busy}>
+        <button
+          className="button button-dark"
+          type="submit"
+          disabled={busy || (mode === "recover" && resetCooldown > 0)}
+        >
           {busy
             ? "Please wait…"
-            : mode === "signup"
-              ? "Create account"
-              : mode === "recover"
-                ? "Send reset link"
-                : "Sign in"}
-          {!busy && <ArrowRight size={16} />}
+            : mode === "recover" && resetCooldown > 0
+              ? `Wait ${formatResetCooldown(resetCooldown)} to resend`
+              : mode === "signup"
+                ? "Create account"
+                : mode === "recover"
+                  ? "Send reset link"
+                  : "Sign in"}
+          {!busy && !(mode === "recover" && resetCooldown > 0) && (
+            <ArrowRight size={16} />
+          )}
         </button>
         {mode === "recover" && (
           <button
