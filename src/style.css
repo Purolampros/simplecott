@@ -2604,7 +2604,6 @@ img {
   padding: 13px;
   color: #435039;
   background: #e4e7dd;
-  font-size: 10px;
 }
 .not-found {
   min-height: 60vh;
@@ -2894,7 +2893,7 @@ img {
     min-height: 335px;
   }
   .footer-main {
-    grid-template-columns: 1.5fr 1fr 1fr;
+    grid-template-columns: 1.5fr 1fr;
     row-gap: 35px;
   }
   .footer-brand {
@@ -3802,4 +3801,35 @@ img {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.password-input {
+  position: relative;
+}
+.password-input input {
+  padding-right: 44px;
+}
+.password-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #55564f;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+.password-toggle:hover,
+.password-toggle:focus-visible {
+  color: var(--ink);
+}
+.password-toggle:focus-visible {
+  outline: 2px solid var(--olive);
+  outline-offset: 1px;
 }

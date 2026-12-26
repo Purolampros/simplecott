@@ -13,6 +13,8 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Eye,
+  EyeOff,
   Heart,
   Menu,
   Minus,
@@ -2268,8 +2270,6 @@ function Checkout() {
     <div className="checkout-page page-pad">
       <div className="checkout-heading">
         <Link to="/" className="wordmark">
-          SIMPLECOTT<span>®</span>
-        </Link>
 
         <span>WHATSAPP ORDER</span>
       </div>
@@ -2494,6 +2494,8 @@ function Account() {
   const [resetCooldown, setResetCooldown] = useState(() =>
     getResetCooldownRemaining(),
   );
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const returnParam = searchParams.get("return") || "/";
@@ -2522,6 +2524,8 @@ function Account() {
   const clearFeedback = () => {
     setError("");
     setMessage("");
+    setShowPassword(false);
+    setShowConfirmPassword(false);
   };
 
   const friendlyAuthError = (authError) => {
@@ -2629,6 +2633,34 @@ function Account() {
       }
 
       const password = String(formData.get("password") || "");
+
+      if (mode === "signup") {
+        const existingSignIn = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+
+        if (!existingSignIn.error && existingSignIn.data.session) {
+          navigate(returnTo, { replace: true });
+          return;
+        }
+
+        const existingSignInError = String(
+          existingSignIn.error?.message || "",
+        ).toLowerCase();
+        if (
+          existingSignIn.error &&
+          (existingSignInError.includes("email not confirmed") ||
+            existingSignInError.includes("confirmation"))
+        ) {
+          setMessage(
+            "This email already has an account. Confirm it first, then sign in below.",
+          );
+          setMode("signin");
+          return;
+        }
+      }
+
       const result =
         mode === "signup"
           ? await supabase.auth.signUp({
@@ -2644,6 +2676,17 @@ function Account() {
           : await supabase.auth.signInWithPassword({ email, password });
 
       if (result.error) throw result.error;
+
+      if (mode === "signup") {
+        const identities = result.data?.user?.identities;
+        if (Array.isArray(identities) && identities.length === 0) {
+          setMessage(
+            "This email already has a SIMPLECOTT account. Sign in below.",
+          );
+          setMode("signin");
+          return;
+        }
+      }
 
       if (!result.data.session) {
         setMessage(
@@ -2786,25 +2829,57 @@ function Account() {
         <form onSubmit={handleSubmit}>
           <label>
             New password
-            <input
-              type="password"
-              name="password"
-              autoComplete="new-password"
-              minLength={6}
-              required
-              placeholder="At least 6 characters"
-            />
+            <div className="password-input">
+              <input
+                type={showPassword ? "text" : "password"}
+                name="password"
+                autoComplete="new-password"
+                minLength={6}
+                required
+                placeholder="At least 6 characters"
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((visible) => !visible)}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </label>
           <label>
             Confirm new password
-            <input
-              type="password"
-              name="confirm-password"
-              autoComplete="new-password"
-              minLength={6}
-              required
-              placeholder="Repeat your new password"
-            />
+            <div className="password-input">
+              <input
+                type={showConfirmPassword ? "text" : "password"}
+                name="confirm-password"
+                autoComplete="new-password"
+                minLength={6}
+                required
+                placeholder="Repeat your new password"
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                aria-label={
+                  showConfirmPassword
+                    ? "Hide confirmed password"
+                    : "Show confirmed password"
+                }
+                aria-pressed={showConfirmPassword}
+                onClick={() =>
+                  setShowConfirmPassword((visible) => !visible)
+                }
+              >
+                {showConfirmPassword ? (
+                  <EyeOff size={18} />
+                ) : (
+                  <Eye size={18} />
+                )}
+              </button>
+            </div>
           </label>
           {error && (
             <p className="account-feedback error-message" role="alert">
@@ -2865,7 +2940,7 @@ function Account() {
             Create account
           </button>
         </div>
-      )}
+      }
       <span className="account-mark">S/C</span>
       <h1>
         {mode === "signup"
@@ -2895,16 +2970,27 @@ function Account() {
         {mode !== "recover" && (
           <label>
             Password
-            <input
-              type="password"
-              name="password"
-              autoComplete={
-                mode === "signup" ? "new-password" : "current-password"
-              }
-              minLength={6}
-              required
-              placeholder="At least 6 characters"
-            />
+            <div className="password-input">
+              <input
+                type={showPassword ? "text" : "password"}
+                name="password"
+                autoComplete={
+                  mode === "signup" ? "new-password" : "current-password"
+                }
+                minLength={6}
+                required
+                placeholder="At least 6 characters"
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((visible) => !visible)}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </label>
         )}
         {mode === "signin" && (
