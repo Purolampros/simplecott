@@ -2444,6 +2444,44 @@ img {
 .account-page form > label {
   margin: 21px 0;
 }
+.password-input {
+  position: relative;
+  display: block;
+  margin-top: 6px;
+}
+.account-page .password-input input {
+  margin-top: 0;
+  padding-right: 48px;
+}
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #66685f;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+.password-toggle:hover {
+  color: var(--ink);
+  background: #eceae3;
+}
+.password-toggle:focus-visible {
+  outline: 2px solid var(--olive);
+  outline-offset: 1px;
+}
+.password-toggle svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.7;
+}
 .account-page form > .button {
   width: 100%;
 }

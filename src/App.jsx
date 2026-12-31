@@ -2496,6 +2496,7 @@ function Account() {
   );
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [accountEmail, setAccountEmail] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const returnParam = searchParams.get("return") || "/";
@@ -2526,6 +2527,17 @@ function Account() {
     setMessage("");
     setShowPassword(false);
     setShowConfirmPassword(false);
+  };
+
+  const switchToSignIn = (
+    email,
+    text = "This email already has a SIMPLECOTT account. Sign in below.",
+  ) => {
+    setAccountEmail(email);
+    setMode("signin");
+    setError("");
+    setMessage(text);
+    setShowPassword(false);
   };
 
   const friendlyAuthError = (authError) => {
@@ -2653,10 +2665,10 @@ function Account() {
           (existingSignInError.includes("email not confirmed") ||
             existingSignInError.includes("confirmation"))
         ) {
-          setMessage(
+          switchToSignIn(
+            email,
             "This email already has an account. Confirm it first, then sign in below.",
           );
-          setMode("signin");
           return;
         }
       }
@@ -2680,10 +2692,7 @@ function Account() {
       if (mode === "signup") {
         const identities = result.data?.user?.identities;
         if (Array.isArray(identities) && identities.length === 0) {
-          setMessage(
-            "This email already has a SIMPLECOTT account. Sign in below.",
-          );
-          setMode("signin");
+          switchToSignIn(email);
           return;
         }
       }
@@ -2699,6 +2708,17 @@ function Account() {
       navigate(returnTo, { replace: true });
     } catch (submitError) {
       console.error("Account authentication failed:", submitError);
+      const submitErrorText = String(submitError?.message || "").toLowerCase();
+      const submitErrorCode = String(submitError?.code || "").toLowerCase();
+      if (
+        mode === "signup" &&
+        (submitErrorCode === "user_already_exists" ||
+          submitErrorText.includes("user already registered") ||
+          submitErrorText.includes("already been registered"))
+      ) {
+        switchToSignIn(email);
+        return;
+      }
       const isResetRateLimited =
         mode === "recover" &&
         (String(submitError?.code || "").toLowerCase() ===
@@ -2962,6 +2982,8 @@ function Account() {
           <input
             type="email"
             name="email"
+            value={accountEmail}
+            onChange={(event) => setAccountEmail(event.target.value)}
             autoComplete="email"
             required
             placeholder="you@example.com"
