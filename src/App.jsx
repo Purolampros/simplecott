@@ -13,6 +13,8 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Eye,
+  EyeOff,
   Heart,
   Menu,
   Minus,
@@ -289,6 +291,46 @@ const readStorage = (key, fallback) => {
   }
 };
 
+const getCustomerEmail = () => {
+  try {
+    return String(localStorage.getItem("simplecott-customer-email") || "");
+  } catch {
+    return "";
+  }
+};
+
+const saveCustomerEmail = (email) => {
+  try {
+    localStorage.setItem("simplecott-customer-email", email);
+  } catch {
+    // Ignore storage failures.
+  }
+};
+
+const sendLeadToBackend = async ({ email, source, page }) => {
+  try {
+    const { error } = await supabase
+      .from("newsletter_subscribers")
+      .upsert({ email }, { onConflict: "email" });
+
+    if (error && error.code !== "23505") {
+      console.error("Could not save email-capture lead:", error);
+    }
+
+    sessionStorage.setItem(
+      "simplecott-last-lead",
+      JSON.stringify({
+        email,
+        source,
+        page,
+        createdAt: new Date().toISOString(),
+      }),
+    );
+  } catch (leadError) {
+    console.error("Email-capture lead request failed:", leadError);
+  }
+};
+
 const queuePendingBagItem = (product, size, color, quantity) => {
   try {
     sessionStorage.setItem(
@@ -342,6 +384,8 @@ function StoreProvider({ children }) {
     readStorage("simplecott-wishlist", []),
   );
   const [toast, setToast] = useState("");
+  const [adminSearch, setAdminSearch] = useState("");
+  const [adminCategory, setAdminCategory] = useState("All categories");
 
   useEffect(() => {
     let active = true;
@@ -2209,6 +2253,7 @@ function Checkout() {
     ]
       .filter(Boolean)
       .join(", ");
+
     const message = [
       "Hello SIMPLECOTT, I would like to place this order:",
       `Order reference: ${orderReference}`,
@@ -2237,9 +2282,9 @@ function Checkout() {
     ].join("\n");
 
     setBusy(true);
-    window.location.assign(
-      `https://wa.me/${OWNER_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`,
-    );
+    const whatsappUrl = `https://wa.me/${OWNER_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+    window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+    setBusy(false);
   };
 
   if (authLoading)
@@ -2494,6 +2539,9 @@ function Account() {
   const [resetCooldown, setResetCooldown] = useState(() =>
     getResetCooldownRemaining(),
   );
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [accountEmail, setAccountEmail] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const returnParam = searchParams.get("return") || "/";
@@ -2522,6 +2570,19 @@ function Account() {
   const clearFeedback = () => {
     setError("");
     setMessage("");
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+  };
+
+  const switchToSignIn = (
+    email,
+    text = "This email already has a SIMPLECOTT account. Sign in below.",
+  ) => {
+    setAccountEmail(email);
+    setMode("signin");
+    setError("");
+    setMessage(text);
+    setShowPassword(false);
   };
 
   const friendlyAuthError = (authError) => {
@@ -2629,6 +2690,34 @@ function Account() {
       }
 
       const password = String(formData.get("password") || "");
+
+      if (mode === "signup") {
+        const existingSignIn = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+
+        if (!existingSignIn.error && existingSignIn.data.session) {
+          navigate(returnTo, { replace: true });
+          return;
+        }
+
+        const existingSignInError = String(
+          existingSignIn.error?.message || "",
+        ).toLowerCase();
+        if (
+          existingSignIn.error &&
+          (existingSignInError.includes("email not confirmed") ||
+            existingSignInError.includes("confirmation"))
+        ) {
+          switchToSignIn(
+            email,
+            "This email already has an account. Confirm it first, then sign in below.",
+          );
+          return;
+        }
+      }
+
       const result =
         mode === "signup"
           ? await supabase.auth.signUp({
@@ -2645,6 +2734,14 @@ function Account() {
 
       if (result.error) throw result.error;
 
+      if (mode === "signup") {
+        const identities = result.data?.user?.identities;
+        if (Array.isArray(identities) && identities.length === 0) {
+          switchToSignIn(email);
+          return;
+        }
+      }
+
       if (!result.data.session) {
         setMessage(
           "Check your email for a confirmation link. Once confirmed, sign in to continue.",
@@ -2656,6 +2753,17 @@ function Account() {
       navigate(returnTo, { replace: true });
     } catch (submitError) {
       console.error("Account authentication failed:", submitError);
+      const submitErrorText = String(submitError?.message || "").toLowerCase();
+      const submitErrorCode = String(submitError?.code || "").toLowerCase();
+      if (
+        mode === "signup" &&
+        (submitErrorCode === "user_already_exists" ||
+          submitErrorText.includes("user already registered") ||
+          submitErrorText.includes("already been registered"))
+      ) {
+        switchToSignIn(email);
+        return;
+      }
       const isResetRateLimited =
         mode === "recover" &&
         (String(submitError?.code || "").toLowerCase() ===
@@ -2786,25 +2894,51 @@ function Account() {
         <form onSubmit={handleSubmit}>
           <label>
             New password
-            <input
-              type="password"
-              name="password"
-              autoComplete="new-password"
-              minLength={6}
-              required
-              placeholder="At least 6 characters"
-            />
+            <div className="password-input">
+              <input
+                type={showPassword ? "text" : "password"}
+                name="password"
+                autoComplete="new-password"
+                minLength={6}
+                required
+                placeholder="At least 6 characters"
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((visible) => !visible)}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </label>
           <label>
             Confirm new password
-            <input
-              type="password"
-              name="confirm-password"
-              autoComplete="new-password"
-              minLength={6}
-              required
-              placeholder="Repeat your new password"
-            />
+            <div className="password-input">
+              <input
+                type={showConfirmPassword ? "text" : "password"}
+                name="confirm-password"
+                autoComplete="new-password"
+                minLength={6}
+                required
+                placeholder="Repeat your new password"
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                aria-label={
+                  showConfirmPassword
+                    ? "Hide confirmed password"
+                    : "Show confirmed password"
+                }
+                aria-pressed={showConfirmPassword}
+                onClick={() => setShowConfirmPassword((visible) => !visible)}
+              >
+                {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </label>
           {error && (
             <p className="account-feedback error-message" role="alert">
@@ -2887,6 +3021,8 @@ function Account() {
           <input
             type="email"
             name="email"
+            value={accountEmail}
+            onChange={(event) => setAccountEmail(event.target.value)}
             autoComplete="email"
             required
             placeholder="you@example.com"
@@ -2895,16 +3031,27 @@ function Account() {
         {mode !== "recover" && (
           <label>
             Password
-            <input
-              type="password"
-              name="password"
-              autoComplete={
-                mode === "signup" ? "new-password" : "current-password"
-              }
-              minLength={6}
-              required
-              placeholder="At least 6 characters"
-            />
+            <div className="password-input">
+              <input
+                type={showPassword ? "text" : "password"}
+                name="password"
+                autoComplete={
+                  mode === "signup" ? "new-password" : "current-password"
+                }
+                minLength={6}
+                required
+                placeholder="At least 6 characters"
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((visible) => !visible)}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </label>
         )}
         {mode === "signin" && (
@@ -2995,6 +3142,15 @@ function Admin() {
   const [secondImageFile, setSecondImageFile] = useState(null);
   const [productsList, setProductsList] = useState([]);
   const [editingId, setEditingId] = useState(null);
+  const [adminSearch, setAdminSearch] = useState("");
+  const [adminCategory, setAdminCategory] = useState("All categories");
+  const editFormRef = useRef(null);
+
+  const previewImageUrl = (value) => {
+    const trimmed = String(value || "").trim();
+    if (!trimmed) return "";
+    return resolveProductImage(trimmed);
+  };
 
   const updateField = (field, value) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -3088,6 +3244,8 @@ function Admin() {
     setEditingId(null);
     setMainImageFile(null);
     setSecondImageFile(null);
+    setMessage("");
+    setError("");
   };
 
   const handleEdit = (product) => {
@@ -3118,6 +3276,13 @@ function Admin() {
     });
     setMessage("");
     setError("");
+    window.requestAnimationFrame(() => {
+      editFormRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+      editFormRef.current?.querySelector("input")?.focus();
+    });
   };
 
   const handleDelete = async (productId) => {
@@ -3190,8 +3355,12 @@ function Admin() {
         color_names: toList(form.colorNames),
         sizes: toList(form.sizes),
         new_arrival: Boolean(form.newArrival),
+        is_new: Boolean(form.newArrival),
         best_seller: Boolean(form.bestSeller),
+        updated_at: new Date().toISOString(),
       };
+      const colorNames = payload.color_names;
+      const colorValues = payload.colors;
 
       if (
         !payload.name ||
@@ -3199,10 +3368,11 @@ function Admin() {
         !Number.isFinite(payload.price) ||
         payload.price <= 0 ||
         payload.sizes.length === 0 ||
-        payload.color_names.length === 0
+        colorNames.length === 0 ||
+        (colorValues.length > 0 && colorValues.length !== colorNames.length)
       ) {
         throw new Error(
-          "Name, image, a price above zero, at least one size, and at least one colour are required.",
+          "Name, image, a price above zero, at least one size, and matching colour names/swatches are required.",
         );
       }
 
@@ -3260,298 +3430,549 @@ function Admin() {
     );
   }
 
+  const adminCategories = [
+    "All categories",
+    ...new Set(productsList.map((product) => product.category).filter(Boolean)),
+  ];
+  const filteredAdminProducts = productsList.filter((product) => {
+    const matchesCategory =
+      adminCategory === "All categories" || product.category === adminCategory;
+    const haystack =
+      `${product.name || ""} ${product.category || ""} ${product.badge || ""}`.toLowerCase();
+    return (
+      matchesCategory && haystack.includes(adminSearch.trim().toLowerCase())
+    );
+  });
+
   return (
-    <div className="account-page page-pad" style={{ maxWidth: "1200px" }}>
-      <span className="account-mark">S/C</span>
-      <h1>Admin panel.</h1>
-      <p>Manage the product catalog, edit listings, and remove products.</p>
-
-      <form
-        onSubmit={handleSubmit}
-        style={{ width: "min(100%, 760px)", textAlign: "left" }}
-      >
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            gap: "16px",
-          }}
-        >
-          <label>
-            Product name
-            <input
-              value={form.name}
-              onChange={(event) => updateField("name", event.target.value)}
-              placeholder="The Everyday Overshirt"
-              required
-            />
-          </label>
-          <label>
-            Category
-            <input
-              list="catalog-categories"
-              value={form.category}
-              onChange={(event) => updateField("category", event.target.value)}
-              placeholder="Agbada or Senator"
-            />
-            <datalist id="catalog-categories">
-              {[...new Set(catalog.map((product) => product.category))].map(
-                (category) => (
-                  <option key={category} value={category} />
-                ),
-              )}
-            </datalist>
-          </label>
-          <label>
-            Price (NGN)
-            <input
-              type="number"
-              min="0"
-              value={form.price}
-              onChange={(event) => updateField("price", event.target.value)}
-              placeholder="65000"
-              required
-            />
-          </label>
-          <label>
-            Badge
-            <input
-              value={form.badge}
-              onChange={(event) => updateField("badge", event.target.value)}
-              placeholder="New"
-            />
-          </label>
-          <label style={{ gridColumn: "1 / -1" }}>
-            Main image URL or upload
-            <input
-              value={form.image}
-              onChange={(event) => updateField("image", event.target.value)}
-              placeholder="https://example.com/product.jpg"
-            />
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(event) => handleLocalFile("main", event)}
-              style={{ marginTop: "10px" }}
-            />
-            {mainImageFile && (
-              <small style={{ display: "block", marginTop: "6px" }}>
-                Selected: {mainImageFile.name}
-              </small>
-            )}
-          </label>
-          <label style={{ gridColumn: "1 / -1" }}>
-            Secondary image URL or upload
-            <input
-              value={form.secondImage}
-              onChange={(event) =>
-                updateField("secondImage", event.target.value)
-              }
-              placeholder="https://example.com/product-alt.jpg"
-            />
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(event) => handleLocalFile("second", event)}
-              style={{ marginTop: "10px" }}
-            />
-            {secondImageFile && (
-              <small style={{ display: "block", marginTop: "6px" }}>
-                Selected: {secondImageFile.name}
-              </small>
-            )}
-          </label>
-          <label style={{ gridColumn: "1 / -1" }}>
-            Short description
-            <textarea
-              value={form.description}
-              onChange={(event) =>
-                updateField("description", event.target.value)
-              }
-              placeholder="A clean, easy layer for the everyday rhythm."
-              style={{
-                width: "100%",
-                minHeight: "88px",
-                marginTop: "6px",
-                padding: "10px",
-                border: "1px solid #c8c5bc",
-                background: "transparent",
-                resize: "vertical",
-                font: "inherit",
-              }}
-            />
-          </label>
-          <label style={{ gridColumn: "1 / -1" }}>
-            Details
-            <textarea
-              value={form.details}
-              onChange={(event) => updateField("details", event.target.value)}
-              placeholder="Relaxed fit, brushed cotton, tailored finish."
-              style={{
-                width: "100%",
-                minHeight: "96px",
-                marginTop: "6px",
-                padding: "10px",
-                border: "1px solid #c8c5bc",
-                background: "transparent",
-                resize: "vertical",
-                font: "inherit",
-              }}
-            />
-          </label>
-          <label>
-            Fabric
-            <input
-              value={form.fabric}
-              onChange={(event) => updateField("fabric", event.target.value)}
-              placeholder="Premium cotton twill"
-            />
-          </label>
-          <label>
-            Colors (comma separated)
-            <input
-              value={form.colors}
-              onChange={(event) => updateField("colors", event.target.value)}
-              placeholder="Black, Cream, Sand"
-            />
-          </label>
-          <label>
-            Colour names (comma separated)
-            <input
-              value={form.colorNames}
-              onChange={(event) =>
-                updateField("colorNames", event.target.value)
-              }
-              placeholder="Black, Cream, Sand"
-            />
-          </label>
-          <label>
-            Sizes (comma separated)
-            <input
-              value={form.sizes}
-              onChange={(event) => updateField("sizes", event.target.value)}
-              placeholder="S, M, L, XL"
-            />
-          </label>
-          <label style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <input
-              type="checkbox"
-              checked={form.newArrival}
-              onChange={(event) =>
-                updateField("newArrival", event.target.checked)
-              }
-            />
-            Show in new arrivals
-          </label>
-          <label style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <input
-              type="checkbox"
-              checked={form.bestSeller}
-              onChange={(event) =>
-                updateField("bestSeller", event.target.checked)
-              }
-            />
-            Best seller
-          </label>
-        </div>
-
-        {message && (
-          <div className="inline-success" style={{ marginTop: "18px" }}>
-            {message}
+    <div className="admin-page">
+      <div className="admin-dashboard page-pad">
+        <header className="admin-dashboard-header">
+          <div>
+            <span className="admin-eyebrow">SIMPLECOTT / STORE MANAGEMENT</span>
+            <h1>Product manager</h1>
+            <p>Add, update or remove any item in your store.</p>
           </div>
-        )}
-        {error && (
-          <div
-            className="form-message error-message"
-            style={{ marginTop: "18px" }}
-          >
-            {error}
-          </div>
-        )}
-
-        <div
-          style={{
-            display: "flex",
-            gap: "12px",
-            flexWrap: "wrap",
-            marginTop: "18px",
-          }}
-        >
-          <button
-            className="button button-dark"
-            type="submit"
-            disabled={saving}
-          >
-            {saving ? "Saving..." : editingId ? "Save product" : "Add product"}
-          </button>
-          {editingId && (
+          <div className="admin-header-actions">
+            <Link to="/shop" className="admin-view-store">
+              View store <ArrowRight size={15} />
+            </Link>
             <button
               type="button"
-              className="button button-outline-dark"
-              onClick={resetForm}
-              disabled={saving}
+              className="admin-add-button"
+              onClick={() => {
+                resetForm();
+                window.requestAnimationFrame(() =>
+                  editFormRef.current?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start",
+                  }),
+                );
+              }}
             >
-              Cancel edit
+              <Plus size={16} /> Add product
             </button>
-          )}
-        </div>
-      </form>
+          </div>
+        </header>
 
-      <div style={{ marginTop: "32px", width: "min(100%, 760px)" }}>
-        <h2>Current catalog</h2>
-        {loading ? (
-          <p>Loading products…</p>
-        ) : productsList.length === 0 ? (
-          <p>No products found yet.</p>
-        ) : (
-          <div style={{ display: "grid", gap: "12px" }}>
-            {productsList.map((product) => (
-              <div
-                key={product.id}
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "minmax(0, 1fr) auto",
-                  gap: "12px",
-                  alignItems: "center",
-                  border: "1px solid #d5d1c8",
-                  padding: "14px 16px",
-                  borderRadius: "12px",
-                }}
-              >
-                <div>
-                  <strong>{product.name}</strong>
-                  <div style={{ color: "#575349", fontSize: "0.9rem" }}>
-                    {product.category} · ₦
-                    {Number(product.price || 0).toLocaleString()} ·{" "}
-                    {product.badge || "Product"}
+        <div className="admin-stats">
+          <div>
+            <span>Total products</span>
+            <strong>{productsList.length}</strong>
+          </div>
+          <div>
+            <span>New arrivals</span>
+            <strong>
+              {
+                productsList.filter(
+                  (product) => product.new_arrival || product.is_new,
+                ).length
+              }
+            </strong>
+          </div>
+          <div>
+            <span>Best sellers</span>
+            <strong>
+              {productsList.filter((product) => product.best_seller).length}
+            </strong>
+          </div>
+        </div>
+
+        <div className="admin-workspace">
+          <form
+            ref={editFormRef}
+            onSubmit={handleSubmit}
+            className="admin-product-form"
+          >
+            <div className="admin-form-heading">
+              <div>
+                <span className="admin-section-kicker">
+                  {editingId ? "EDITING PRODUCT" : "NEW PRODUCT"}
+                </span>
+                <h2>
+                  {editingId
+                    ? form.name || "Untitled product"
+                    : "Create a product"}
+                </h2>
+              </div>
+              {editingId && (
+                <button
+                  type="button"
+                  className="admin-cancel-edit"
+                  onClick={resetForm}
+                  disabled={saving}
+                >
+                  <X size={15} /> Cancel
+                </button>
+              )}
+            </div>
+
+            <div className="admin-form-grid">
+              <section className="admin-form-section admin-basic-section">
+                <div className="admin-section-title">
+                  <span>01</span>
+                  <div>
+                    <h3>Basic information</h3>
+                    <p>Name, category and price.</p>
                   </div>
                 </div>
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    className="text-action"
-                    onClick={() => handleEdit(product)}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="text-action"
-                    style={{ color: "#8d2b2b" }}
-                    onClick={() => handleDelete(product.id)}
-                  >
-                    Delete
-                  </button>
+                <label>
+                  Product name
+                  <input
+                    value={form.name}
+                    onChange={(event) =>
+                      updateField("name", event.target.value)
+                    }
+                    placeholder="For example: The Everyday Senator"
+                    required
+                  />
+                </label>
+                <div className="admin-field-row">
+                  <label>
+                    Category
+                    <input
+                      list="catalog-categories"
+                      value={form.category}
+                      onChange={(event) =>
+                        updateField("category", event.target.value)
+                      }
+                      placeholder="Agbada"
+                    />
+                    <datalist id="catalog-categories">
+                      {[
+                        ...new Set(
+                          catalog
+                            .map((product) => product.category)
+                            .filter(Boolean),
+                        ),
+                      ].map((category) => (
+                        <option key={category} value={category} />
+                      ))}
+                    </datalist>
+                  </label>
+                  <label>
+                    Price (₦)
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={form.price}
+                      onChange={(event) =>
+                        updateField("price", event.target.value)
+                      }
+                      placeholder="65000"
+                      required
+                    />
+                  </label>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+                <label>
+                  Store badge
+                  <input
+                    value={form.badge}
+                    onChange={(event) =>
+                      updateField("badge", event.target.value)
+                    }
+                    placeholder="New, Limited, Sale"
+                  />
+                </label>
+              </section>
 
-      <Link to="/shop" className="text-action" style={{ marginTop: "24px" }}>
-        Explore clothing <ArrowRight size={16} />
-      </Link>
+              <section className="admin-form-section">
+                <div className="admin-section-title">
+                  <span>02</span>
+                  <div>
+                    <h3>Product photos</h3>
+                    <p>Upload files or paste image links.</p>
+                  </div>
+                </div>
+
+                <div className="admin-image-grid">
+                  <div className="admin-image-field">
+                    <div className="admin-image-preview">
+                      {previewImageUrl(form.image) ? (
+                        <img
+                          src={previewImageUrl(form.image)}
+                          alt="Main product preview"
+                        />
+                      ) : (
+                        <div className="admin-preview-empty">
+                          <ShoppingBag size={24} />
+                          <span>Main photo</span>
+                        </div>
+                      )}
+                    </div>
+                    <label htmlFor="main-image-url">Main image</label>
+                    <input
+                      id="main-image-url"
+                      value={form.image}
+                      onChange={(event) =>
+                        updateField("image", event.target.value)
+                      }
+                      placeholder="Image URL"
+                    />
+                    <div className="admin-file-field">
+                      <input
+                        className="sr-only"
+                        id="main-image-file"
+                        type="file"
+                        accept="image/*"
+                        onChange={(event) => handleLocalFile("main", event)}
+                      />
+                      <label
+                        className="admin-file-button"
+                        htmlFor="main-image-file"
+                      >
+                        Upload
+                      </label>
+                      <span className="admin-file-name">
+                        {mainImageFile ? mainImageFile.name : "Choose photo"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="admin-image-field">
+                    <div className="admin-image-preview">
+                      {previewImageUrl(form.secondImage) ? (
+                        <img
+                          src={previewImageUrl(form.secondImage)}
+                          alt="Secondary product preview"
+                        />
+                      ) : (
+                        <div className="admin-preview-empty">
+                          <ShoppingBag size={24} />
+                          <span>Alternate photo</span>
+                        </div>
+                      )}
+                    </div>
+                    <label htmlFor="second-image-url">Alternate image</label>
+                    <input
+                      id="second-image-url"
+                      value={form.secondImage}
+                      onChange={(event) =>
+                        updateField("secondImage", event.target.value)
+                      }
+                      placeholder="Image URL"
+                    />
+                    <div className="admin-file-field">
+                      <input
+                        className="sr-only"
+                        id="second-image-file"
+                        type="file"
+                        accept="image/*"
+                        onChange={(event) => handleLocalFile("second", event)}
+                      />
+                      <label
+                        className="admin-file-button"
+                        htmlFor="second-image-file"
+                      >
+                        Upload
+                      </label>
+                      <span className="admin-file-name">
+                        {secondImageFile
+                          ? secondImageFile.name
+                          : "Choose photo"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section className="admin-form-section">
+                <div className="admin-section-title">
+                  <span>03</span>
+                  <div>
+                    <h3>Descriptions</h3>
+                    <p>Help customers understand the product.</p>
+                  </div>
+                </div>
+                <label>
+                  Short description
+                  <textarea
+                    value={form.description}
+                    onChange={(event) =>
+                      updateField("description", event.target.value)
+                    }
+                    placeholder="A simple, useful description for the product page."
+                    rows={4}
+                  />
+                </label>
+                <label>
+                  Details and fit
+                  <textarea
+                    value={form.details}
+                    onChange={(event) =>
+                      updateField("details", event.target.value)
+                    }
+                    placeholder="Fit, finish, care or product details."
+                    rows={4}
+                  />
+                </label>
+                <label>
+                  Fabric
+                  <input
+                    value={form.fabric}
+                    onChange={(event) =>
+                      updateField("fabric", event.target.value)
+                    }
+                    placeholder="For example: Premium cotton blend"
+                  />
+                </label>
+              </section>
+
+              <section className="admin-form-section">
+                <div className="admin-section-title">
+                  <span>04</span>
+                  <div>
+                    <h3>Options</h3>
+                    <p>Sizes and available colours.</p>
+                  </div>
+                </div>
+                <label>
+                  Available sizes
+                  <input
+                    value={form.sizes}
+                    onChange={(event) =>
+                      updateField("sizes", event.target.value)
+                    }
+                    placeholder="S, M, L, XL, XXL"
+                  />
+                  <small>Separate each size with a comma.</small>
+                </label>
+                <label>
+                  Colour names
+                  <input
+                    value={form.colorNames}
+                    onChange={(event) =>
+                      updateField("colorNames", event.target.value)
+                    }
+                    placeholder="Black, Cream, Sand"
+                  />
+                  <small>Separate each name with a comma.</small>
+                </label>
+                <label>
+                  Colour swatches
+                  <input
+                    value={form.colors}
+                    onChange={(event) =>
+                      updateField("colors", event.target.value)
+                    }
+                    placeholder="#000000, #f3eddc, #c8b38a"
+                  />
+                  <small>
+                    Use hex values or CSS colours, matching the colour names.
+                  </small>
+                </label>
+
+                <div className="admin-check-grid">
+                  <label className="admin-check-card">
+                    <input
+                      type="checkbox"
+                      checked={form.newArrival}
+                      onChange={(event) =>
+                        updateField("newArrival", event.target.checked)
+                      }
+                    />
+                    <span className="admin-check-mark">
+                      <Check size={14} />
+                    </span>
+                    <span>
+                      <strong>New arrival</strong>
+                      <small>Show in the latest collection</small>
+                    </span>
+                  </label>
+                  <label className="admin-check-card">
+                    <input
+                      type="checkbox"
+                      checked={form.bestSeller}
+                      onChange={(event) =>
+                        updateField("bestSeller", event.target.checked)
+                      }
+                    />
+                    <span className="admin-check-mark">
+                      <Check size={14} />
+                    </span>
+                    <span>
+                      <strong>Best seller</strong>
+                      <small>Feature in popular products</small>
+                    </span>
+                  </label>
+                </div>
+              </section>
+            </div>
+
+            {message && (
+              <div className="admin-feedback success" role="status">
+                <Check size={16} />
+                {message}
+              </div>
+            )}
+            {error && (
+              <div className="admin-feedback error" role="alert">
+                {error}
+              </div>
+            )}
+
+            <div className="admin-form-actions">
+              {editingId && (
+                <button
+                  type="button"
+                  className="admin-secondary-button"
+                  onClick={resetForm}
+                  disabled={saving}
+                >
+                  Cancel changes
+                </button>
+              )}
+              <button
+                className="admin-save-button"
+                type="submit"
+                disabled={saving}
+              >
+                {saving
+                  ? "Saving…"
+                  : editingId
+                    ? "Save changes"
+                    : "Add product"}
+                {!saving && <ArrowRight size={16} />}
+              </button>
+            </div>
+          </form>
+
+          <aside className="admin-catalog-panel">
+            <div className="admin-catalog-heading">
+              <div>
+                <span className="admin-section-kicker">CATALOG</span>
+                <h2>
+                  All products <span>{filteredAdminProducts.length}</span>
+                </h2>
+              </div>
+            </div>
+
+            <div className="admin-catalog-tools">
+              <label className="admin-search">
+                <Search size={16} />
+                <span className="sr-only">Search products</span>
+                <input
+                  value={adminSearch}
+                  onChange={(event) => setAdminSearch(event.target.value)}
+                  placeholder="Search products"
+                />
+              </label>
+              <label className="admin-category-filter">
+                <span className="sr-only">Filter by category</span>
+                <select
+                  value={adminCategory}
+                  onChange={(event) => setAdminCategory(event.target.value)}
+                >
+                  {adminCategories.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={14} />
+              </label>
+            </div>
+
+            {loading ? (
+              <div className="admin-list-empty">
+                <span className="admin-loading-dot" />
+                Loading products…
+              </div>
+            ) : filteredAdminProducts.length === 0 ? (
+              <div className="admin-list-empty">
+                <ShoppingBag size={28} strokeWidth={1.2} />
+                <h3>No products found</h3>
+                <p>Try another search or category.</p>
+                {(adminSearch || adminCategory !== "All categories") && (
+                  <button
+                    type="button"
+                    className="text-action"
+                    onClick={() => {
+                      setAdminSearch("");
+                      setAdminCategory("All categories");
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="admin-product-list">
+                {filteredAdminProducts.map((product) => (
+                  <article
+                    className={`admin-product-row ${editingId === product.id ? "is-editing" : ""}`}
+                    key={product.id}
+                  >
+                    <div className="admin-product-thumb">
+                      <img src={previewImageUrl(product.image)} alt="" />
+                    </div>
+                    <div className="admin-product-details">
+                      <div>
+                        <h3>{product.name}</h3>
+                        {product.badge && (
+                          <span className="admin-product-badge">
+                            {product.badge}
+                          </span>
+                        )}
+                      </div>
+                      <p>
+                        {product.category} ·{" "}
+                        <strong>{naira(Number(product.price || 0))}</strong>
+                      </p>
+                      <div className="admin-product-tags">
+                        {product.new_arrival || product.is_new ? (
+                          <span>New arrival</span>
+                        ) : null}
+                        {product.best_seller ? <span>Best seller</span> : null}
+                      </div>
+                    </div>
+                    <div className="admin-product-actions">
+                      <button
+                        type="button"
+                        className="admin-edit-button"
+                        onClick={() => handleEdit(product)}
+                        aria-label={`Edit ${product.name}`}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="admin-delete-button"
+                        onClick={() => handleDelete(product.id)}
+                        disabled={saving}
+                        aria-label={`Delete ${product.name}`}
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </aside>
+        </div>
+      </div>
     </div>
   );
 }
