@@ -35,6 +35,8 @@ If an existing `products` table reports a missing `new_arrival` column when savi
 
 If an older storefront still reports a missing `is_new` column, run `20270101010000_add_legacy_is_new_product_flag.sql` in the SQL Editor. It adds the legacy compatibility flag, aligns existing values with `new_arrival`, and refreshes the PostgREST schema cache.
 
+If the admin reports a missing `updated_at` column, run `20270101020000_add_product_updated_at.sql` in the SQL Editor to add it and refresh the PostgREST schema cache.
+
 Products are sorted newest-first using `created_at`. If your existing table does not have that column, run `20261015150000_add_product_created_at.sql` in the SQL Editor; new admin uploads then appear at the top of the storefront and Admin list.
 
 ## Newsletter signup
