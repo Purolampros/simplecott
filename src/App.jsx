@@ -3355,7 +3355,6 @@ function Admin() {
         color_names: toList(form.colorNames),
         sizes: toList(form.sizes),
         new_arrival: Boolean(form.newArrival),
-        is_new: Boolean(form.newArrival),
         best_seller: Boolean(form.bestSeller),
         updated_at: new Date().toISOString(),
       };

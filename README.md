@@ -27,11 +27,15 @@ The workflow needs no custom environment variables or repository secrets. GitHub
 
 ## Admin product catalog
 
-Products added, edited, or deleted in `/admin` are saved to the configured Supabase product table (`poduct`, `product`, or `products`) and the shared storefront catalog refreshes immediately. The supplied Agbada and Senator products remain in the catalog even when the Supabase table is empty; saved admin products are added to that catalog, and entries matching a supplied product image update that item rather than duplicating it. The same catalog powers Shop, Sale, New Arrivals, product details, cart totals, and recommendations. Keep the table's public read access and admin write policies configured so the storefront can load the saved products.
+Products added, edited, or deleted in `/admin` are saved to the configured Supabase product table (`poduct`, `product`, or `products`) and the shared storefront catalog refreshes immediately. The storefront no longer supplies fallback products from code; Shop, Sale, New Arrivals, product details, cart totals, and recommendations use products loaded from Supabase. Existing rows in Supabase, including products inserted by the earlier seed migration, are left untouched. Keep the table's public read access and admin write policies configured so the storefront can load the saved products.
 
 In your Supabase project, run the SQL files in `supabase/migrations` in timestamp order in the Supabase Dashboard **SQL Editor**. The product catalog migration creates the `products` table, public read/admin-only write policies, and the public `product-images` bucket; the following seed migration adds the supplied Agbada and Senator photos as the initial catalog. The admin email used by the database write policies must match `VITE_ADMIN_ALLOWLIST` (currently `purolampros@gmail.com`). Admin image uploads require the bucket and policies created by that migration.
 
 If an existing `products` table reports a missing `new_arrival` column when saving, run `20261015140000_add_product_catalog_flags.sql` in the SQL Editor to add the catalog flags and refresh the PostgREST schema cache.
+
+If an older storefront still reports a missing `is_new` column, run `20270101010000_add_legacy_is_new_product_flag.sql` in the SQL Editor. It adds the legacy compatibility flag, aligns existing values with `new_arrival`, and refreshes the PostgREST schema cache.
+
+If the admin reports a missing `updated_at` column, run `20270101020000_add_product_updated_at.sql` in the SQL Editor to add it and refresh the PostgREST schema cache.
 
 Products are sorted newest-first using `created_at`. If your existing table does not have that column, run `20261015150000_add_product_created_at.sql` in the SQL Editor; new admin uploads then appear at the top of the storefront and Admin list.
 
