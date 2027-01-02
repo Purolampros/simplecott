@@ -174,6 +174,33 @@ img {
   height: 18px;
   stroke-width: 1.5;
 }
+.account-avatar {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  justify-content: center;
+  align-items: center;
+  border: 1px solid var(--olive);
+  border-radius: 50%;
+  background: var(--olive);
+  color: var(--paper);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.account-login-avatar {
+  flex-direction: column;
+  width: 36px;
+  height: 36px;
+  flex-basis: 36px;
+  font-size: 8px;
+  line-height: 1;
+  letter-spacing: 0;
+}
+.account-login-indent {
+  margin-left: 3px;
+}
 .icon-button:hover {
   color: var(--olive);
 }

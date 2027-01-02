@@ -58,6 +58,24 @@ const ADMIN_ALLOWLIST = (
 const isAdminUser = (user) =>
   !!(user && user.email && ADMIN_ALLOWLIST.includes(user.email.toLowerCase()));
 
+const getUserInitials = (user) => {
+  const firstName = String(user?.user_metadata?.first_name || "").trim();
+  const lastName = String(user?.user_metadata?.last_name || "").trim();
+  if (firstName && lastName) {
+    return `${firstName[0]}${lastName[0]}`.toUpperCase();
+  }
+  if (firstName || lastName) {
+    return (firstName || lastName).slice(0, 2).toUpperCase();
+  }
+
+  const emailName = String(user?.email || "").split("@")[0];
+  const emailParts = emailName.split(/[._+-\s]+/).filter(Boolean);
+  if (emailParts.length > 1) {
+    return emailParts.slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+  }
+  return (emailName.slice(0, 2) || "AC").toUpperCase();
+};
+
 const resolveProductImage = (imageUrl) =>
   imageUrl && !/^(?:https?:|data:|blob:|\/)/i.test(imageUrl)
     ? `${import.meta.env.BASE_URL}${imageUrl}`
@@ -670,15 +688,20 @@ function Header() {
               onClick={handleSignOut}
               aria-label={`Sign out ${user.email || "of your account"}`}
             >
-              <span className="nav-word">Log out</span>
+              <span className="account-avatar" aria-hidden="true">
+                {getUserInitials(user)}
+              </span>
             </button>
           ) : (
             <Link
               className="icon-button account-link"
               to="/account"
-              aria-label="Account"
+              aria-label="Sign in"
             >
-              <span className="nav-word">Account</span>
+              <span className="account-avatar account-login-avatar" aria-hidden="true">
+                <span>Sign</span>
+                <span className="account-login-indent">in</span>
+              </span>
             </Link>
           )}
           <Link
@@ -867,7 +890,7 @@ function Footer() {
         </div>
       </div>
       <div className="footer-bottom">
-        <span>© 2026 SIMPLECOTT. MADE FOR THE EVERYDAY.</span>
+        <span>© {new Date().getFullYear()} SIMPLECOTT. MADE FOR THE EVERYDAY.</span>
         <div className="payment-marks" aria-label="Order method">
           <span>WHATSAPP ORDERS</span>
           <span>PAYMENT CONFIRMED IN CHAT</span>
