@@ -1392,7 +1392,9 @@ function Shop() {
   ];
   const colorOptions = [
     ...new Set(catalog.flatMap((product) => product.colorNames)),
-  ];
+  ].filter(
+    (color) => !["black", "cream", "sand"].includes(color.trim().toLowerCase()),
+  );
   const shown = catalog
     .filter((product) => {
       const matchesCategory =
@@ -3127,8 +3129,8 @@ function Admin() {
     description: "",
     details: "",
     fabric: "",
-    colors: "Black, Cream, Sand",
-    colorNames: "Black, Cream, Sand",
+    colors: "",
+    colorNames: "",
     sizes: "S, M, L, XL",
     newArrival: true,
     bestSeller: true,
@@ -3764,7 +3766,6 @@ function Admin() {
                     onChange={(event) =>
                       updateField("colorNames", event.target.value)
                     }
-                    placeholder="Black, Cream, Sand"
                   />
                   <small>Separate each name with a comma.</small>
                 </label>
@@ -3775,7 +3776,6 @@ function Admin() {
                     onChange={(event) =>
                       updateField("colors", event.target.value)
                     }
-                    placeholder="#000000, #f3eddc, #c8b38a"
                   />
                   <small>
                     Use hex values or CSS colours, matching the colour names.
