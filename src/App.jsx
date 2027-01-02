@@ -2641,6 +2641,8 @@ function Account() {
 
     const formData = new FormData(event.currentTarget);
     const email = String(formData.get("email") || "").trim();
+    const firstName = String(formData.get("first_name") || "").trim();
+    const lastName = String(formData.get("last_name") || "").trim();
 
     try {
       if (mode === "recover") {
@@ -2731,6 +2733,10 @@ function Account() {
                   "/account",
                   `?confirmed=true&return=${encodeURIComponent(returnTo)}`,
                 ),
+                data: {
+                  ...(firstName ? { first_name: firstName } : {}),
+                  ...(lastName ? { last_name: lastName } : {}),
+                },
               },
             })
           : await supabase.auth.signInWithPassword({ email, password });
@@ -3019,6 +3025,28 @@ function Account() {
             : "Sign in to access your account and shopping bag."}
       </p>
       <form onSubmit={handleSubmit}>
+        {mode === "signup" && (
+          <div className="field-pair account-name-fields">
+            <label>
+              First name (optional)
+              <input
+                type="text"
+                name="first_name"
+                autoComplete="given-name"
+                maxLength={80}
+              />
+            </label>
+            <label>
+              Last name (optional)
+              <input
+                type="text"
+                name="last_name"
+                autoComplete="family-name"
+                maxLength={80}
+              />
+            </label>
+          </div>
+        )}
         <label>
           Email address
           <input

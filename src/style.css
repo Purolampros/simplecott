@@ -2444,6 +2444,15 @@ img {
 .account-page form > label {
   margin: 21px 0;
 }
+.account-name-fields {
+  margin: 21px 0;
+}
+.account-page form .account-name-fields > label {
+  display: block;
+  margin: 0;
+  font-size: 9px;
+  font-weight: 600;
+}
 .password-input {
   position: relative;
   display: block;
