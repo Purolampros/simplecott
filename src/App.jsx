@@ -1377,7 +1377,7 @@ function Shop() {
   const [sort, setSort] = useState(
     params.get("sort") === "new" ? "new" : "featured",
   );
-  const [maxPrice, setMaxPrice] = useState(250000);
+  const [maxPrice, setMaxPrice] = useState(null);
   const [sizes, setSizes] = useState([]);
   const [colors, setColors] = useState([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -1390,9 +1390,12 @@ function Shop() {
     "All clothing",
     ...new Set(catalog.map((product) => product.category)),
   ];
+  const priceCeiling = 1_000_000;
   const colorOptions = [
     ...new Set(catalog.flatMap((product) => product.colorNames)),
-  ];
+  ].filter(
+    (color) => !["black", "cream", "sand"].includes(color.trim().toLowerCase()),
+  );
   const shown = catalog
     .filter((product) => {
       const matchesCategory =
@@ -1412,7 +1415,7 @@ function Shop() {
         matchesQuery &&
         matchesSize &&
         matchesColor &&
-        product.price <= maxPrice
+        product.price <= (maxPrice ?? priceCeiling)
       );
     })
     .sort((a, b) =>
@@ -1438,7 +1441,7 @@ function Shop() {
   const clear = () => {
     setCategory("All clothing");
     setQuery("");
-    setMaxPrice(250000);
+    setMaxPrice(null);
     setSizes([]);
     setColors([]);
     setSort("featured");
@@ -1485,21 +1488,21 @@ function Shop() {
           </fieldset>
           <fieldset>
             <legend>
-              Price <span>Up to {naira(maxPrice)}</span>
+              Price <span>Up to {naira(maxPrice ?? priceCeiling)}</span>
             </legend>
             <input
               aria-label="Maximum price"
               className="price-range"
               type="range"
               min="30000"
-              max="250000"
+              max={priceCeiling}
               step="5000"
-              value={maxPrice}
+              value={maxPrice ?? priceCeiling}
               onChange={(event) => setMaxPrice(Number(event.target.value))}
             />
             <div className="range-labels">
               <span>₦30,000</span>
-              <span>₦250,000</span>
+              <span>{naira(priceCeiling)}</span>
             </div>
           </fieldset>
           <fieldset>
@@ -3127,8 +3130,8 @@ function Admin() {
     description: "",
     details: "",
     fabric: "",
-    colors: "Black, Cream, Sand",
-    colorNames: "Black, Cream, Sand",
+    colors: "",
+    colorNames: "",
     sizes: "S, M, L, XL",
     newArrival: true,
     bestSeller: true,
@@ -3429,6 +3432,14 @@ function Admin() {
     );
   }
 
+  const productCategoryOptions = [
+    ...new Set([
+      ...categories.map((category) => category.name),
+      "Customised Wears",
+      "Corporate Wears",
+      ...productsList.map((product) => product.category).filter(Boolean),
+    ]),
+  ];
   const adminCategories = [
     "All categories",
     ...new Set(productsList.map((product) => product.category).filter(Boolean)),
@@ -3549,25 +3560,19 @@ function Admin() {
                 <div className="admin-field-row">
                   <label>
                     Category
-                    <input
-                      list="catalog-categories"
+                    <select
                       value={form.category}
                       onChange={(event) =>
                         updateField("category", event.target.value)
                       }
-                      placeholder="Agbada"
-                    />
-                    <datalist id="catalog-categories">
-                      {[
-                        ...new Set(
-                          catalog
-                            .map((product) => product.category)
-                            .filter(Boolean),
-                        ),
-                      ].map((category) => (
-                        <option key={category} value={category} />
+                      required
+                    >
+                      {productCategoryOptions.map((category) => (
+                        <option key={category} value={category}>
+                          {category}
+                        </option>
                       ))}
-                    </datalist>
+                    </select>
                   </label>
                   <label>
                     Price (₦)
@@ -3764,7 +3769,6 @@ function Admin() {
                     onChange={(event) =>
                       updateField("colorNames", event.target.value)
                     }
-                    placeholder="Black, Cream, Sand"
                   />
                   <small>Separate each name with a comma.</small>
                 </label>
@@ -3775,7 +3779,6 @@ function Admin() {
                     onChange={(event) =>
                       updateField("colors", event.target.value)
                     }
-                    placeholder="#000000, #f3eddc, #c8b38a"
                   />
                   <small>
                     Use hex values or CSS colours, matching the colour names.
