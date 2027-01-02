@@ -3431,6 +3431,12 @@ function Admin() {
     );
   }
 
+  const productCategoryOptions = [
+    ...new Set([
+      ...categories.map((category) => category.name),
+      ...productsList.map((product) => product.category).filter(Boolean),
+    ]),
+  ];
   const adminCategories = [
     "All categories",
     ...new Set(productsList.map((product) => product.category).filter(Boolean)),
@@ -3551,25 +3557,19 @@ function Admin() {
                 <div className="admin-field-row">
                   <label>
                     Category
-                    <input
-                      list="catalog-categories"
+                    <select
                       value={form.category}
                       onChange={(event) =>
                         updateField("category", event.target.value)
                       }
-                      placeholder="Agbada"
-                    />
-                    <datalist id="catalog-categories">
-                      {[
-                        ...new Set(
-                          catalog
-                            .map((product) => product.category)
-                            .filter(Boolean),
-                        ),
-                      ].map((category) => (
-                        <option key={category} value={category} />
+                      required
+                    >
+                      {productCategoryOptions.map((category) => (
+                        <option key={category} value={category}>
+                          {category}
+                        </option>
                       ))}
-                    </datalist>
+                    </select>
                   </label>
                   <label>
                     Price (₦)
