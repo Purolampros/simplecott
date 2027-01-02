@@ -58,6 +58,24 @@ const ADMIN_ALLOWLIST = (
 const isAdminUser = (user) =>
   !!(user && user.email && ADMIN_ALLOWLIST.includes(user.email.toLowerCase()));
 
+const getUserInitials = (user) => {
+  const firstName = String(user?.user_metadata?.first_name || "").trim();
+  const lastName = String(user?.user_metadata?.last_name || "").trim();
+  if (firstName && lastName) {
+    return `${firstName[0]}${lastName[0]}`.toUpperCase();
+  }
+  if (firstName || lastName) {
+    return (firstName || lastName).slice(0, 2).toUpperCase();
+  }
+
+  const emailName = String(user?.email || "").split("@")[0];
+  const emailParts = emailName.split(/[._+-\s]+/).filter(Boolean);
+  if (emailParts.length > 1) {
+    return emailParts.slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+  }
+  return (emailName.slice(0, 2) || "AC").toUpperCase();
+};
+
 const resolveProductImage = (imageUrl) =>
   imageUrl && !/^(?:https?:|data:|blob:|\/)/i.test(imageUrl)
     ? `${import.meta.env.BASE_URL}${imageUrl}`
@@ -670,15 +688,20 @@ function Header() {
               onClick={handleSignOut}
               aria-label={`Sign out ${user.email || "of your account"}`}
             >
-              <span className="nav-word">Log out</span>
+              <span className="account-avatar" aria-hidden="true">
+                {getUserInitials(user)}
+              </span>
             </button>
           ) : (
             <Link
               className="icon-button account-link"
               to="/account"
-              aria-label="Account"
+              aria-label="Sign in"
             >
-              <span className="nav-word">Account</span>
+              <span className="account-avatar account-login-avatar" aria-hidden="true">
+                <span>Sign</span>
+                <span className="account-login-indent">in</span>
+              </span>
             </Link>
           )}
           <Link
@@ -867,7 +890,7 @@ function Footer() {
         </div>
       </div>
       <div className="footer-bottom">
-        <span>© 2026 SIMPLECOTT. MADE FOR THE EVERYDAY.</span>
+        <span>© {new Date().getFullYear()} SIMPLECOTT. MADE FOR THE EVERYDAY.</span>
         <div className="payment-marks" aria-label="Order method">
           <span>WHATSAPP ORDERS</span>
           <span>PAYMENT CONFIRMED IN CHAT</span>
@@ -2641,6 +2664,8 @@ function Account() {
 
     const formData = new FormData(event.currentTarget);
     const email = String(formData.get("email") || "").trim();
+    const firstName = String(formData.get("first_name") || "").trim();
+    const lastName = String(formData.get("last_name") || "").trim();
 
     try {
       if (mode === "recover") {
@@ -2731,6 +2756,10 @@ function Account() {
                   "/account",
                   `?confirmed=true&return=${encodeURIComponent(returnTo)}`,
                 ),
+                data: {
+                  ...(firstName ? { first_name: firstName } : {}),
+                  ...(lastName ? { last_name: lastName } : {}),
+                },
               },
             })
           : await supabase.auth.signInWithPassword({ email, password });
@@ -3019,6 +3048,28 @@ function Account() {
             : "Sign in to access your account and shopping bag."}
       </p>
       <form onSubmit={handleSubmit}>
+        {mode === "signup" && (
+          <div className="field-pair account-name-fields">
+            <label>
+              First name (optional)
+              <input
+                type="text"
+                name="first_name"
+                autoComplete="given-name"
+                maxLength={80}
+              />
+            </label>
+            <label>
+              Last name (optional)
+              <input
+                type="text"
+                name="last_name"
+                autoComplete="family-name"
+                maxLength={80}
+              />
+            </label>
+          </div>
+        )}
         <label>
           Email address
           <input
