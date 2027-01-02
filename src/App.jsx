@@ -1377,7 +1377,7 @@ function Shop() {
   const [sort, setSort] = useState(
     params.get("sort") === "new" ? "new" : "featured",
   );
-  const [maxPrice, setMaxPrice] = useState(250000);
+  const [maxPrice, setMaxPrice] = useState(null);
   const [sizes, setSizes] = useState([]);
   const [colors, setColors] = useState([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -1390,6 +1390,10 @@ function Shop() {
     "All clothing",
     ...new Set(catalog.map((product) => product.category)),
   ];
+  const priceCeiling = Math.max(
+    250000,
+    ...catalog.map((product) => Number(product.price) || 0),
+  );
   const colorOptions = [
     ...new Set(catalog.flatMap((product) => product.colorNames)),
   ].filter(
@@ -1414,7 +1418,7 @@ function Shop() {
         matchesQuery &&
         matchesSize &&
         matchesColor &&
-        product.price <= maxPrice
+        product.price <= (maxPrice ?? priceCeiling)
       );
     })
     .sort((a, b) =>
@@ -1440,7 +1444,7 @@ function Shop() {
   const clear = () => {
     setCategory("All clothing");
     setQuery("");
-    setMaxPrice(250000);
+    setMaxPrice(null);
     setSizes([]);
     setColors([]);
     setSort("featured");
@@ -1487,21 +1491,21 @@ function Shop() {
           </fieldset>
           <fieldset>
             <legend>
-              Price <span>Up to {naira(maxPrice)}</span>
+              Price <span>Up to {naira(maxPrice ?? priceCeiling)}</span>
             </legend>
             <input
               aria-label="Maximum price"
               className="price-range"
               type="range"
               min="30000"
-              max="250000"
+              max={priceCeiling}
               step="5000"
-              value={maxPrice}
+              value={maxPrice ?? priceCeiling}
               onChange={(event) => setMaxPrice(Number(event.target.value))}
             />
             <div className="range-labels">
               <span>₦30,000</span>
-              <span>₦250,000</span>
+              <span>{naira(priceCeiling)}</span>
             </div>
           </fieldset>
           <fieldset>
