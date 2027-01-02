@@ -1390,10 +1390,7 @@ function Shop() {
     "All clothing",
     ...new Set(catalog.map((product) => product.category)),
   ];
-  const priceCeiling = Math.max(
-    250000,
-    ...catalog.map((product) => Number(product.price) || 0),
-  );
+  const priceCeiling = 1_000_000;
   const colorOptions = [
     ...new Set(catalog.flatMap((product) => product.colorNames)),
   ].filter(
