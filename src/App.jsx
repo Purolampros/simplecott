@@ -3435,6 +3435,8 @@ function Admin() {
   const productCategoryOptions = [
     ...new Set([
       ...categories.map((category) => category.name),
+      "Customised Wears",
+      "Corporate Wears",
       ...productsList.map((product) => product.category).filter(Boolean),
     ]),
   ];
